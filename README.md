@@ -37,7 +37,8 @@ python3 -m venv .venv
 cp config.example.toml config.toml      # add your share folders
 cp .env.example .env && chmod 600 .env  # user and password of the share
 .venv/bin/python tools/get_places.py    # optional: place names in captions
-./start.sh
+tools/add_icon.sh                       # optional: icon on the desktop and in the menu
+./start.sh                              # stop with ./stop.sh
 ```
 
 ## Documentation

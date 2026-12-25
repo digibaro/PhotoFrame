@@ -44,12 +44,17 @@ Remove the line to undo it.
 
 ## Stop
 
-Tap the screen, then **Power** and **Close PhotoFrame**, twice. Over SSH: `pkill -f "python -m frame"`.
+Tap the screen, then **Power** and **Close PhotoFrame**, twice. In a terminal or over SSH: `./stop.sh`.
+
+## Icon on the desktop
+
+`tools/add_icon.sh` puts PhotoFrame on the desktop and in the menu, under Graphics. `tools/add_icon.sh --remove` undoes it.
+Starting it twice does no harm: the second one stops by itself.
 
 ## Move or rename the folder
 
 Close PhotoFrame first. The full path is in the autostart line and inside `.venv`. So after moving,
-change the autostart line, delete `.venv` and make it again (step 2).
+change the autostart line, delete `.venv` and make it again (step 2), and run `tools/add_icon.sh` again.
 
 ## Keep a copy of your settings
 
