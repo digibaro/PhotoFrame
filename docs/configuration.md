@@ -1,0 +1,80 @@
+# Configuration
+
+Settings that you change on the screen are kept in `data/state.json`. The rest is in two files that are not in git.
+Restart PhotoFrame after changing them.
+
+## .env
+
+```sh
+FRAME_SMB_USER=
+FRAME_SMB_PASSWORD=
+```
+
+User and password for the shares. Leave both empty for a guest share. An account that can only read is enough.
+Keep the file private: `chmod 600 .env`.
+
+## config.toml
+
+Start from [config.example.toml](../config.example.toml). What you leave out keeps the value from that example.
+A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one from the example.
+
+| Setting | Meaning |
+|---|---|
+| `seconds_per_picture` | Time per photo until you choose another on the screen; at least 5 |
+| `captions` | Captions on or off until you choose on the screen |
+| `width`, `height` | Size of the screen in pixels |
+| `port` | Port of the web server, reachable only from the Pi |
+| `[samba]` `port` | Port of the file server, normally 445 |
+| `[samba]` `rescan_minutes` | How often folders are checked for new photos |
+
+### Share folders
+
+Each line becomes a button. **Choose folder** can open everything on the same shares.
+
+```toml
+[samba.folders]
+Family = "//server/photos/Family"
+Holiday = "//server/photos/Holiday"
+```
+
+### Towns for the weather
+
+Your own towns come before the built-in ones: latitude, longitude.
+
+```toml
+[weather.places]
+"My village" = [52.12, 5.34]
+```
+
+### News
+
+Any RSS or Atom feed on the internet. Several feeds are mixed, newest first. Addresses inside your home network are refused.
+
+```toml
+[news]
+minutes = 15    # at least 5
+
+[news.feeds]
+"NU.nl" = "https://www.nu.nl/rss/Algemeen"
+```
+
+### Internet pictures
+
+Each line is a button with pages on commons.wikimedia.org. `/*` means the page and all pages below it, and `Category:...`
+works too. Lists are kept for a week.
+
+```toml
+[internet.groups]
+Landscape = ["Commons:Featured pictures/Places/Natural/*"]
+Flowers = ["Category:Featured pictures of flowers"]
+```
+
+## What is sent to the internet
+
+| To | What |
+|---|---|
+| Wikimedia Commons | Requests for pictures, when an internet group is on |
+| Open-Meteo.com | The coordinates of the chosen town, while the weather is shown |
+| The news feeds | Requests for headlines and pictures, while the news is shown |
+
+Your photos, their positions and your server names are never sent.

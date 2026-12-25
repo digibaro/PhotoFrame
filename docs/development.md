@@ -1,0 +1,52 @@
+# Development
+
+A small Python web server for this Pi only, with Chromium full screen in front of it. The page is plain HTML, CSS and
+JavaScript without a build step. Python packages: Pillow, pillow-heif and smbprotocol.
+
+| File | Task |
+|---|---|
+| `frame/__main__.py` | Start, web server, slideshow, chosen folders, browser watchdog |
+| `frame/sources.py` | Reads pictures from Samba and Wikimedia, each group in its own thread; order and dates |
+| `frame/imaging.py` | Photo details (date, position, description), resizing and fitting |
+| `frame/memory.py` | Choices, place in each folder, dates and offline photos |
+| `frame/screen.py`, `sun.py` | Brightness, night hours, sunrise and sunset |
+| `frame/weather.py`, `news.py`, `status.py` | The other screens |
+| `frame/geo.py`, `tools/get_places.py` | Place names from a list on the Pi |
+| `web/` | The page; all texts are in `texts.js` |
+
+## Data
+
+All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in each folder), `dates.db`, `stored.db`
+(offline photos), `places.db`, `lists/` (Wikimedia lists) and `chromium/` (browser profile).
+
+## Rules it keeps
+
+- The web server listens on 127.0.0.1 only, checks the `Host` header, and accepts changes only with its own header.
+- Shares are only read. Only shares named in `config.toml` can be opened.
+- Texts from photos, feeds and the internet are shown as plain text and shortened.
+- All share folders use one connection; at most two photos are read at the same time.
+- The browser has six connections to the server, so slow pictures are loaded two at a time to keep touches quick.
+
+## Touch
+
+The desktop passes a touch on as a mouse. The page judges taps, long presses, swipes and drags itself (end of
+`web/app.js`), with room for an imprecise finger.
+
+## Test
+
+```sh
+.venv/bin/python -m unittest tests.test_frame
+```
+
+To try changes next to a running frame, start a second copy with its own settings:
+
+```sh
+.venv/bin/python -m frame --no-browser --config test.toml --state /tmp/test/state.json --backlight /tmp/test
+```
+
+Give it another `port` in `test.toml` and open that address in a browser on the Pi.
+
+## Version
+
+`VERSION` in `frame/__init__.py`: year.month.number, for example 2026.12.07. Raise the number with every change that is
+delivered, and start at 01 in a new month.

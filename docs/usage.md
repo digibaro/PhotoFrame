@@ -1,0 +1,64 @@
+# Use
+
+Names are given as on the English screen, with the Dutch name in brackets.
+
+## Screens
+
+Swipe between four screens. PhotoFrame always starts with the photos.
+
+| News | Clock and weather | **Photos** | Status |
+|---|---|---|---|
+| swipe right twice | swipe right | start | swipe left |
+
+Dots at the bottom show where you are. Tap the photo, weather or status screen for the menu; the news has a
+**Menu** button. The menu closes by itself after 15 seconds.
+
+## Menu
+
+| Button | What it does |
+|---|---|
+| Picture groups (Fotogroepen) | Internet groups and share folders on or off. **Remove** takes a chosen folder off the list, never off the server |
+| Choose folder (Map kiezen) | Browse the shares and show one folder or several |
+| Clock and weather (Klok en weer) | Full-screen clock with the forecast |
+| Every ... (Elke ...) | Time per photo, 5 seconds to 10 minutes |
+| Back, Pause, Next | Steer the slideshow |
+| Zoom in (Inzoomen) | See below |
+| Clock (Klok) | Time and date in the corner of the photos |
+| Caption (Bijschrift) | Description, date, place and folder; for internet pictures title, maker and licence |
+| Settings (Instellingen) | See below |
+| Power (Aan / uit) | Close PhotoFrame, restart or shut down the Pi. Tap twice to confirm |
+
+After a shutdown, unplug and replug the power to start the Pi again.
+
+## Choose folders
+
+- Tap a folder to open it. **Show this folder** shows it.
+- Press a folder long to select it. The selection stays while you browse, so you can combine folders from
+  different places, at most 8.
+- **With subfolders** decides whether photos in folders below it count too.
+- With several folders the photos are mixed; each folder keeps its own order.
+
+## Zoom in
+
+The slideshow pauses. Use **-** and **+** (up to 8 times) and drag the photo. PhotoFrame reads the original again for
+more detail, which takes some seconds on slow Wi-Fi. **Done** continues; so do 3 minutes without a touch.
+
+## News
+
+Tap a headline for a larger picture and the summary. Drag up or down to scroll.
+
+## Settings
+
+| Setting | What it does |
+|---|---|
+| Screen (Scherm) | Brightness by day. At night: normal, dim (2 to 50%) or off, between two times. The first touch at night only wakes the screen, for 2 minutes |
+| Order (Volgorde) | Shuffle, alphabetical, as on the share, or by date taken. The place in each folder is remembered |
+| Fit (Passend maken) | Automatic, whole photo, or fill the screen |
+| Transition (Overgang) | Fade, slide, slow zoom or none |
+| Offline photos (Offline foto's) | Keep 0, 100, 300 or 1000 photos on the Pi for when the share is away. They are not encrypted |
+| Follow the sun (Volg de zon) | Goes gradually to the evening brightness around sunset, and back around sunrise. The night hours go first |
+| Status | Connections, temperature, power supply, free space and version |
+| Language (Taal) | Dutch or English |
+
+By date taken: the dates are read once, in the background. For a very large folder that can take hours; until then the
+order is not exact.
