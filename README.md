@@ -6,13 +6,13 @@ space, art, comics and the state of the Pi. The screen texts are in Dutch (defau
 
 ![A picture from Wikimedia Commons with the clock](docs/images/photo-clock.png)
 
-| Clock and weather | News |
+| Clock and weather | Space |
 |---|---|
-| ![Clock and weather](docs/images/weather.png) | ![News](docs/images/news.png) |
+| ![Clock and weather](docs/images/weather.png) | ![Space](docs/images/space.png) |
 
-| Space | Art |
+| Comics | Art |
 |---|---|
-| ![Space](docs/images/space.png) | ![Art](docs/images/art.png) |
+| ![Comics](docs/images/comics.png) | ![Art](docs/images/art.png) |
 
 ## What it does
 
@@ -59,6 +59,9 @@ cp .env.example .env && chmod 600 .env  # user and password of the share
 - Comics: the feeds you choose; [Work Chronicles](https://workchronicles.com) and [xkcd](https://xkcd.com) (CC BY-NC 2.5) by default
 - News: the feeds you choose; [NU.nl](https://www.nu.nl) by default
 
-The photo above is "Cuernos del Paine in Torres del Paine National Park" by Pedro Szekely,
-[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). The headlines and pictures in the
-news screenshot belong to NU.nl and its photographers.
+In the screenshots:
+
+- "Grand canyon march 2013" by Tomascastelazo, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- "Bringing hidden stars to light", ESA/Webb, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- "Landing Rockets" by Randall Munroe, [xkcd.com](https://xkcd.com), [CC BY-NC 2.5](https://creativecommons.org/licenses/by-nc/2.5/)
+- "Portret van een vrouw, waarschijnlijk Maria Trip" by Rembrandt van Rijn, 1639, Rijksmuseum, public domain

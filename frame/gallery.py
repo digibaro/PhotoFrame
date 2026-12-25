@@ -127,6 +127,27 @@ def launches():
     return found
 
 
+def orbit(path):
+    """The orbit of the space station. Kept in a file: CelesTrak refuses to give the same data
+    again soon, for example after a restart. An older orbit is still good for some days."""
+    old = None
+    try:
+        old, age = json.loads(path.read_text()), time.time() - path.stat().st_mtime
+        if 0 <= age < 12 * 3600:
+            return old
+    except (OSError, ValueError):
+        pass
+    try:
+        new = web_json(ISS)[0]
+        write_json(path, new)
+        return new
+    except Exception as exc:
+        if not old:
+            raise
+        logging.warning("space station: keeping the old orbit: %s", exc)
+        return old
+
+
 def rijks(rng):
     painter = rng.choice(MASTERS)
     list_ = web_json(RIJKS + urllib.parse.urlencode({"type": "painting", "imageAvailable": "true", "creator": painter}))
@@ -249,7 +270,8 @@ class Galleries:
         self.space_feeds = Kept("space pictures", Feeds(cfg.get("space", {}).get("feeds", {})).load, 6 * 3600)
         self.comic_feeds = Kept("comics", Feeds(cfg.get("comics", {}).get("feeds", {})).load, 2 * 3600)
         self.launches = Kept("launches", launches, 3600)
-        self.orbit = Kept("space station", lambda: web_json(ISS)[0], 12 * 3600)
+        self.orbit = Kept("space station", lambda: orbit(Path(cfg["data"]) / "iss.json"), 12 * 3600)
+        self.orbit.retry = 2 * 3600
         self.passes = Kept("space station", self.find_passes, 6 * 3600)
         self.art = Art(Path(cfg["data"]) / "art.json")
         self.works = Kept("art", self.art.load, 86400)

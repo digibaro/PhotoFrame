@@ -1,5 +1,7 @@
 import calendar
 import io
+import json
+import os
 import socket
 import tempfile
 import threading
@@ -12,7 +14,7 @@ from PIL import Image
 
 from frame import weather
 from frame.__main__ import Folders, Pool
-from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, read_quote
+from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, orbit, read_quote
 from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
 from frame.iss import look, passes, satellite
 from frame.memory import Bookmarks, Choices, Dates, Store
@@ -374,6 +376,18 @@ class SpaceStation(unittest.TestCase):
              "ECCENTRICITY": 0.0006737, "INCLINATION": 51.6324, "RA_OF_ASC_NODE": 74.7365, "ARG_OF_PERICENTER": 165.0456,
              "MEAN_ANOMALY": 195.0733, "EPHEMERIS_TYPE": 0, "CLASSIFICATION_TYPE": "U", "NORAD_CAT_ID": 25544, "ELEMENT_SET_NO": 999,
              "REV_AT_EPOCH": 1, "BSTAR": 0.0001, "MEAN_MOTION_DOT": 0.0001, "MEAN_MOTION_DDOT": 0}
+
+    def test_orbit_is_not_asked_again_soon(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("frame.gallery.download", return_value=json.dumps([self.ORBIT]).encode()) as get:
+            path = Path(d) / "iss.json"
+            self.assertEqual((orbit(path), orbit(path)), (self.ORBIT, self.ORBIT))
+            get.assert_called_once()
+            os.utime(path, (time.time() - 90000,) * 2)
+            get.side_effect = OSError("403")
+            self.assertEqual(orbit(path), self.ORBIT)  # refused: the old one still helps
+            path.unlink()
+            with self.assertRaises(OSError):
+                orbit(path)
 
     def test_passes(self):
         sat, spot = satellite(self.ORBIT), [52.09, 5.12]

@@ -19,7 +19,7 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 ## Data
 
 All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in each folder), `dates.db`, `stored.db`
-(offline photos), `places.db`, `lists/` (Wikimedia lists) and `chromium/` (browser profile).
+(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
 
 ## Rules it keeps
 
