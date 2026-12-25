@@ -28,6 +28,14 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 | `[samba]` `port` | Port of the file server, normally 445 |
 | `[samba]` `rescan_minutes` | How often folders are checked for new photos |
 
+### Order of the screens
+
+```toml
+screens = ["clock", "photos", "space", "comics", "art", "status", "news"]
+```
+
+From left to right. Move the names to change the order, or leave one out. This line must be above the first `[...]`.
+
 ### Share folders
 
 Each line becomes a button. **Choose folder** can open everything on the same shares.

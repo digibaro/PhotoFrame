@@ -10,14 +10,17 @@ import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from collections import OrderedDict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from .imaging import enlarge
 from .iss import passes, satellite
+from .memory import write_json
 from .news import download, seconds
 from .sources import clean
 
 MOST = 25  # pictures in a list
+DAYS = 14  # days of art to look back on
 ISS = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json"
 LAUNCHES = "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=6&hide_recent_previous=true&format=json"
 RIJKS = "https://data.rijksmuseum.nl/search/collection?"
@@ -153,22 +156,24 @@ def met(rng):
             "source": "The Met, New York", "url": work["primaryImageSmall"]}
 
 
-def works(day):
-    """One Dutch masterpiece and one work from the rest of the world; the same all day."""
+def works(day, before=()):
+    """One Dutch masterpiece and one work from the rest of the world, not one of those shown `before`."""
     found = []
     for museum in (rijks, met):
         rng = random.Random(f"{day} {museum.__name__}")
-        for _ in range(6):
+        for _ in range(12):
             try:
                 work = museum(rng)
-                found.append({**work, "id": identify(work["url"])})
-                break
+                work["id"] = identify(work["url"])
+                if work["id"] not in before:
+                    found.append(work)
+                    break
             except (KeyError, IndexError, TypeError, ValueError) as exc:  # this one has no picture: take another
                 logging.info("art: %s: %s", museum.__name__, exc)
             except OSError as exc:
                 logging.warning("art: %s: %s", museum.__name__, exc)
                 break
-    return found or None
+    return found
 
 
 def quote(day):
@@ -190,6 +195,51 @@ def read_quote(text):
     return {"text": words, "author": clean(found[2], 80)}
 
 
+class Art:
+    """The works and quotes of today and the days before, kept in a small file."""
+
+    pause = 2  # seconds between days, so that the websites are not asked too much at once
+
+    def __init__(self, path):
+        self.path, self.days = path, {}
+        try:
+            saved = json.loads(path.read_text())
+            self.days = {d: {"works": list(v["works"]), "quote": v["quote"]} for d, v in saved.items()}
+        except FileNotFoundError:
+            pass
+        except (ValueError, KeyError, TypeError, AttributeError):
+            logging.warning("ignored a damaged %s", path)
+
+    def items(self):
+        return [{**w, "day": d, "quote": v["quote"]} for d, v in sorted(self.days.items(), reverse=True) for w in v["works"]]
+
+    def load(self, today):
+        last, missed = date.fromisoformat(today), 0
+        wanted = [(last - timedelta(days=n)).isoformat() for n in range(DAYS)]
+        self.days = {d: v for d, v in self.days.items() if d in wanted}
+        for day in wanted:  # today first
+            had = self.days.get(day, {"works": [], "quote": None})
+            if len(had["works"]) == 2 and had["quote"]:
+                continue
+            found, words = had["works"], had["quote"]
+            if len(found) < 2:
+                found = works(day, {w["id"] for d, v in self.days.items() if d != day for w in v["works"]}) or found
+            try:
+                words = words or quote(day)
+            except Exception as exc:
+                logging.warning("quote: %s: %s", type(exc).__name__, exc)
+                missed += isinstance(exc, OSError)
+            missed += len(found) < 2
+            self.days = {**self.days, day: {"works": found, "quote": words}}
+            write_json(self.path, self.days)
+            if day == today and not found:
+                raise ValueError("no museum could be reached")
+            time.sleep(self.pause)
+        if missed:
+            raise ValueError(f"{missed} missing, trying again later")
+        return True
+
+
 class Galleries:
     names = ("space", "art", "comics")
 
@@ -201,7 +251,8 @@ class Galleries:
         self.launches = Kept("launches", launches, 3600)
         self.orbit = Kept("space station", lambda: web_json(ISS)[0], 12 * 3600)
         self.passes = Kept("space station", self.find_passes, 6 * 3600)
-        self.works, self.quote = Kept("art", works, 86400), Kept("quote", quote, 86400)
+        self.art = Art(Path(cfg["data"]) / "art.json")
+        self.works = Kept("art", self.art.load, 86400)
         self.pictures, self.loading = OrderedDict(), threading.Lock()
 
     def find_passes(self, place):
@@ -209,12 +260,13 @@ class Galleries:
 
     def parts(self, name):
         return {"space": (self.space_feeds, self.launches, self.orbit, self.passes),
-                "art": (self.works, self.quote), "comics": (self.comic_feeds,)}[name]
+                "art": (self.works,), "comics": (self.comic_feeds,)}[name]
 
     def known(self, name):
-        today = date.today().isoformat()
-        return (self.space_feeds.get() if name == "space" else self.comic_feeds.get() if name == "comics"
-                else self.works.get(today)) or []
+        if name == "art":
+            self.works.get(date.today().isoformat())
+            return self.art.items()
+        return (self.space_feeds if name == "space" else self.comic_feeds).get() or []
 
     def get(self, name):
         now, items = time.time(), self.known(name)
@@ -226,16 +278,14 @@ class Galleries:
             found = found if found and found["place"] == place else None
             answer["place"], answer["known"] = place, bool(found)
             answer["pass"] = next((p for p in found["passes"] if p["end"] > now), None) if found else None
-        elif name == "art":
-            answer["quote"] = self.quote.get(date.today().isoformat())
-        else:  # a new comic on the day it comes out, and otherwise another one every day
+        elif name == "comics":  # a new comic on the day it comes out, and otherwise another one every day
             answer["today"] = 0 if not items or now - items[0]["time"] < 86400 else date.today().toordinal() % len(items)
         parts = self.parts(name)
         return {**answer, "busy": any(p.busy for p in parts), "failed": parts[0].failed}
 
     def picture(self, id_):
         """A picture from one of the lists, or None."""
-        lists = (self.space_feeds.value, self.works.value, self.comic_feeds.value)
+        lists = (self.space_feeds.value, self.art.items(), self.comic_feeds.value)
         item = next((i for items in lists for i in items or [] if id_ and i["id"] == id_), None)
         if not item:
             return None

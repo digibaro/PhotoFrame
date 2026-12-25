@@ -6,9 +6,9 @@ Names are given as on the English screen, with the Dutch name in brackets.
 
 Swipe between seven screens. PhotoFrame always starts with the photos.
 
-| Comics | News | Clock and weather | **Photos** | Space | Art | Status |
+| Clock and weather | **Photos** | Space | Comics | Art | Status | News |
 |---|---|---|---|---|---|---|
-| right 3x | right 2x | swipe right | start | swipe left | left 2x | left 3x |
+| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x |
 
 Which screens there are, and their order, is set in [config.toml](configuration.md). Dots at the bottom show where you are. Tap a screen for the menu; the news has a
 **Menu** button. The menu closes by itself after 15 seconds.
@@ -58,13 +58,14 @@ A picture from the Hubble, Webb or ESO telescopes, the newest first and another 
 
 ## Art
 
-Every day one painting by a Dutch master from the Rijksmuseum and one work from The Met in New York; they change places every
-2 minutes. The quote of the day is from the English Wikiquote.
+Every day one painting by a Dutch master from the Rijksmuseum and one work from The Met in New York; with the quote of the
+day from the English Wikiquote. Every 2 minutes the next one comes: first today's, then those of the 13 days before.
+The date is at the top left.
 
 ## Comics
 
 On the day a new comic comes out it is shown first; on other days you get another one from the list. **◀** and **▶** show
-the others. Drag a tall comic up and down.
+the others. A comic is always shown whole. **Zoom in** in the menu makes it as wide as the screen, to drag up and down.
 
 For space and art, **Back** and **Next** in the menu do the same.
 

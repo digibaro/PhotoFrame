@@ -12,7 +12,7 @@ from PIL import Image
 
 from frame import weather
 from frame.__main__ import Folders, Pool
-from frame.gallery import Feeds, Galleries, Kept, feed_pictures, read_quote, works
+from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, read_quote
 from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
 from frame.iss import look, passes, satellite
 from frame.memory import Bookmarks, Choices, Dates, Store
@@ -328,20 +328,33 @@ class GalleryScreens(unittest.TestCase):
         k.renew(None)
         self.assertEqual((k.value, k.failed), ("a", True))
 
-    def test_works_same_all_day_and_one_museum_away(self):
-        def museum(rng):
-            return {"title": str(rng.random()), "url": "https://x.nl/1"}
+    def test_art_of_earlier_days(self):
+        def rijks(rng):
+            return {"title": "R", "url": f"https://x.nl/{rng.randrange(40)}"}
 
-        def away(rng):
-            raise OSError
-        museum.__name__, away.__name__ = "rijks", "met"
-        with mock.patch("frame.gallery.rijks", museum), mock.patch("frame.gallery.met", away):
-            self.assertEqual(works("2026-12-25"), works("2026-12-25"))
-            self.assertNotEqual(works("2026-12-25"), works("2026-12-26"))
-            self.assertEqual(len(works("2026-12-25")), 1)
+        def met(rng):
+            if away:
+                raise OSError
+            return {"title": "M", "url": f"https://y.nl/{rng.randrange(40)}"}
+        rijks.__name__, met.__name__, away = "rijks", "met", True
+        with tempfile.TemporaryDirectory() as d, mock.patch("frame.gallery.rijks", rijks), mock.patch("frame.gallery.met", met), \
+                mock.patch("frame.gallery.quote", side_effect=lambda day: {"text": day, "author": "A"}) as quotes:
+            a = Art(Path(d) / "art.json")
+            a.pause = 0
+            with self.assertRaises(ValueError):  # one museum away: keep what there is and try again
+                a.load("2026-12-25")
+            self.assertEqual((len(a.items()), a.items()[0]["day"]), (DAYS, "2026-12-25"))
+            away = False
+            self.assertTrue(a.load("2026-12-25"))
+            items = Art(Path(d) / "art.json").items()  # is saved
+            self.assertEqual(len({i["id"] for i in items}), 2 * DAYS)  # nothing twice
+            self.assertTrue(all(i["quote"]["text"] == i["day"] for i in items))
+            asked = quotes.call_count
+            a.load("2026-12-26")
+            self.assertEqual((quotes.call_count, len(a.items()), a.items()[-1]["day"]), (asked + 1, 2 * DAYS, "2026-12-13"))
 
     def test_answers(self):
-        g = Galleries({}, lambda: "Utrecht", {"Utrecht": [52.09, 5.12]})
+        g = Galleries({"data": "/nonexistent"}, lambda: "Utrecht", {"Utrecht": [52.09, 5.12]})
         now = time.time()
         for part, value, key in ((g.comic_feeds, feed_pictures(self.FEED, "S"), None), (g.launches, [{"time": now - 5}, {"time": now + 5}], None),
                                  (g.space_feeds, [], None), (g.orbit, {}, None),

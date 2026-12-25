@@ -38,16 +38,27 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #fff;
 #zoom button:not([data-zoom=done]) { font-size: 36px; }
 #sun-note { font-size: 18px; line-height: 1.5; white-space: pre-line; color: #c3ccd6; }
 #suns { grid-template-columns: 1fr 1fr; }
-.name { flex: 1; min-width: 0; text-align: center; }
+#comics { display: grid; gap: 6px 14px; padding: 8px 12px 24px; grid-template: "back name next" auto "strip strip strip" 1fr "hint hint hint" auto / 110px 1fr 110px; }
+#comics[hidden] { display: none; }
+#comics .head { display: contents; }
+#comics .head button { grid-area: back; width: auto; }
+#comics .head button:last-child { grid-area: next; }
+.name { grid-area: name; min-width: 0; text-align: center; }
 .name h2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.strip { position: relative; display: flex; flex-direction: column; align-items: center; }
-.strip img { flex: none; margin: auto; border-radius: 6px; background: #fff; }
-.strip .hint { padding: 8px 20px; font-size: 16px; text-align: center; color: #c3ccd6; }
+.name span { font-size: 15px; color: #c3ccd6; }
+.strip { grid-area: strip; position: relative; overflow: hidden; }
+.strip img { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; }
+.hint { grid-area: hint; font-size: 15px; text-align: center; color: #c3ccd6; }
+#comics.tall:not(.large) { padding-top: 6px; grid-template: "name strip hint" 1fr "back strip next" auto / 146px 1fr 146px; }
+#comics.tall:not(.large) .name h2 { white-space: normal; overflow-wrap: anywhere; font-size: 18px; margin: 8px 0; }
+#comics.tall:not(.large) .hint { padding-top: 8px; font-size: 14px; }
+#comics.large .strip { overflow-y: auto; }
+#comics.large .strip img { position: static; display: block; height: auto; }
 .wait { position: absolute; left: 0; right: 0; top: 200px; text-align: center; font-size: 24px; pointer-events: none; }
 .wide { padding: 0; }
 .wide > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #space > img { object-fit: cover; }
-#space .credit { position: absolute; left: 0; top: 0; max-width: 100%; padding: 5px 12px; background: rgb(0 0 0 / .6); font-size: 15px;
+.wide > .credit { position: absolute; left: 0; top: 0; max-width: 100%; padding: 5px 12px; background: rgb(0 0 0 / .6); font-size: 15px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cards { position: absolute; left: 12px; right: 12px; bottom: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .cards div { min-width: 0; padding: 8px 14px; border-radius: 12px; background: rgb(8 12 20 / .72); }
@@ -60,7 +71,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #fff;
 #quote { margin: 0; font: italic 23px/1.35 serif; }
 #quote.long { font-size: 18px; }
 #quote-by { margin-top: 4px; font-size: 16px; font-weight: 600; }
-.words .credit { margin-top: 8px; font-size: 14px; color: #c3ccd6; }
+#work { margin-top: 8px; font-size: 14px; color: #c3ccd6; }
 .tall > img { left: auto; width: 54%; }
 .tall .words { top: 0; right: 56%; display: flex; flex-direction: column; justify-content: center; padding: 16px 10px 26px 24px; background: none; }
 .tall #quote.long { font-size: 19px; }

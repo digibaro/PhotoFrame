@@ -6,7 +6,7 @@ height = 480
 port = 8080              # only reachable from this Pi
 
 # The screens from left to right; leave out what you do not want. It starts with the photos.
-screens = ["comics", "news", "clock", "photos", "space", "art", "status"]
+screens = ["clock", "photos", "space", "comics", "art", "status", "news"]
 
 [samba]                  # read only: the frame never changes files
 port = 445

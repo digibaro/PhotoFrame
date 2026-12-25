@@ -19,9 +19,9 @@ space, art, comics and the state of the Pi. The screen texts are in Dutch (defau
 - **Photos** from one or more share folders, shuffled, by name, by date taken or as on the share
 - **Internet pictures**: landscape, nature, animals and art, with maker and licence
 - **Captions** with description, date, place and folder; place names are looked up on the Pi itself
-- **Swipe** between comics, news, weather, photos, space, art and status
+- **Swipe** between weather, photos, space, comics, art, status and news, in the order you choose
 - **Space**: recent telescope pictures, the next rocket launch, and when the ISS can be seen above your town
-- **Art**: every day a Dutch masterpiece and a work from the rest of the world, with the quote of the day
+- **Art**: every day a Dutch masterpiece and a work from the rest of the world, with the quote of the day; also of the past two weeks
 - **Zoom in** on a photo, in more detail than the slideshow shows
 - **Screen** brightness by day, evening and night; it can follow the sun
 - **Offline photos**, optional, for when the share is away

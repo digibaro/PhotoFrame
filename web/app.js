@@ -150,7 +150,8 @@ function showState({ asked = posts, ...s }) {
   $("#captions").classList.toggle("on", s.captions);
   $("#captions small").textContent = s.captions ? t.on : t.off;
   $("#photo-buttons").hidden = !photos && !GALLERIES.includes(view);
-  $("#pause").hidden = $("#zoom-in").hidden = !photos;
+  $("#pause").hidden = !photos;
+  $("#zoom-in").hidden = !photos && view !== "comics";
   $("#view").textContent = photos ? t.clock : t.showPhotos;
 }
 
@@ -561,8 +562,12 @@ function drawGallery(id) {
     drawLaunch(d?.launch, d);
     drawPass(d);
   } else {
-    const q = d?.quote;
-    box.querySelector(".credit").textContent = item ? [t === texts.nl ? item.title_nl : item.title, item.artist, item.date, item.source].filter(Boolean).join(" · ") : "";
+    const q = item?.quote;
+    const [y, m, day] = (item?.day ?? "").split("-").map(Number);
+    const made = new Date(y, m - 1, day);
+    $("#art-day").textContent = !item ? "" : made.toDateString() === new Date().toDateString() ? t.today
+      : made.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" });
+    $("#work").textContent = item ? [t === texts.nl ? item.title_nl : item.title, item.artist, item.date, item.source].filter(Boolean).join(" · ") : "";
     $("#quote").textContent = q ? `“${q.text}”` : "";
     $("#quote").classList.toggle("long", (q?.text.length ?? 0) > 220);
     $("#quote-by").textContent = q ? `${q.author} · Wikiquote` : "";
@@ -598,17 +603,22 @@ async function loadGallery(id, picture) {
   if (g.wanted !== picture) return; // turned to another one meanwhile
   if (g.bad !== picture) {
     const { naturalWidth: w, naturalHeight: h } = fresh;
-    if (id === "comics") { // as large as fits; a tall one gets the full width, to drag up and down
-      const room = $("#comics .strip"), whole = Math.min(room.clientWidth / w, room.clientHeight / h);
-      const scale = whole * w > 0.7 * room.clientWidth ? whole : room.clientWidth / w;
-      fresh.style.width = `${Math.round(w * Math.min(scale, 1.6))}px`;
-      room.scrollTop = 0;
+    if (id === "comics") { // always whole; small ones are not blown up too much
+      enlargeComic(false);
+      fresh.style.maxWidth = `${Math.round(w * 1.8)}px`;
+      fresh.style.maxHeight = `${Math.round(h * 1.8)}px`;
     }
-    if (id === "art") $("#art").classList.toggle("tall", w / h < 1.2);
+    if (id !== "space") $("#" + id).classList.toggle("tall", w / h < (id === "art" ? 1.2 : 1.3));
     $(`#${id} img`).replaceWith(fresh);
     g.shown = picture;
   }
   if (view === id) drawGallery(id);
+}
+
+function enlargeComic(large) { // full width, to drag up and down
+  $("#comics").classList.toggle("large", large);
+  $("#comics .strip").scrollTop = 0;
+  $("#zoom-in").textContent = large ? t.wholeComic : t.zoom;
 }
 
 function turn(by) {
@@ -627,6 +637,7 @@ function planTurn() { // space and art change by themselves; a comic waits for i
 
 function openGallery(id) {
   gallery[id].wanted = gallery[id].bad = ""; // begin with today's
+  enlargeComic(false);
   drawGallery(id);
   getGallery(id);
   planTurn();
@@ -746,7 +757,7 @@ async function setView(value, side = 0) {
 
 // Swiping goes along this row; the finger pulls in the screen next to it.
 let VIEWS = []; // from config.toml
-const ALL = ["comics", "news", "clock", "photos", "space", "art", "status"];
+const ALL = ["clock", "photos", "space", "comics", "art", "status", "news"];
 let slide = 0;
 
 function swipe(right) {
@@ -848,7 +859,10 @@ async function press(b) {
   } else if (d.news) showStory(Number(d.news));
   else if (b.id === "story-done") $("#article").hidden = true;
   else if (b.id === "to-status") await setView("status");
-  else if (b.id === "zoom-in") startZoom();
+  else if (b.id === "zoom-in" && view === "comics") {
+    enlargeComic(!$("#comics").classList.contains("large"));
+    open("");
+  } else if (b.id === "zoom-in") startZoom();
   else if (b.id === "view") await setView(view === "photos" ? "clock" : "photos");
   else if (b.id === "language") showState(await post("language", state.language === "nl" ? "en" : "nl"));
   else if (b.id === "over") showState(await post("overlay", state.overlay === "on" ? "off" : "on"));
