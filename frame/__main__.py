@@ -40,6 +40,7 @@ def load_config(path=None):
             else:
                 cfg[key] = value
     cfg["data"] = str(BASE / "data")
+    cfg["change_seconds"] = {k: max(6, round(float(v) * 60)) if float(v) > 0 else 0 for k, v in cfg["change_minutes"].items()}
     wanted = [s for s in dict.fromkeys(cfg["screens"]) if s in OPTIONS["view"]]
     cfg["screens"] = wanted if "photos" in wanted else ["photos", *wanted]
     cfg["seconds_per_picture"] = max(5, int(cfg["seconds_per_picture"]))
@@ -174,7 +175,7 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, screen, 
                     "place": choices.place, "places": list(weather.spots),
                     "clock_ok": CLOCK_SET.exists(), "dark": screen.report(), "backlight": bool(screen.device),
                     "most": folders.most, "level": screen.level, "sun_times": screen.sun(),
-                    "views": cfg["screens"],
+                    "views": cfg["screens"], "change_seconds": cfg["change_seconds"],
                     "groups": [{"id": s.id, "kind": s.kind, "label": s.label, "on": s.on, "status": s.status,
                                 "chosen": s.id.startswith("chosen:"), "deep": getattr(s, "deep", True),
                                 "progress": getattr(s, "progress", "")} for s in pool.sources]}

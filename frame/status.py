@@ -1,6 +1,8 @@
 """How the Pi and its connections are doing, for the status screen."""
+import re
 import shutil
 import socket
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -45,6 +47,30 @@ def address():
             return ""
 
 
+def wifi():
+    """Channel, band in GHz and strength in dBm of the Wi-Fi; None when it is not connected."""
+    for card in Path("/sys/class/net").glob("*/wireless"):
+        try:
+            text = subprocess.run(["/usr/sbin/iw", "dev", card.parent.name, "link"],
+                                  capture_output=True, text=True, errors="replace", timeout=3).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        found = read_wifi(text)
+        if found:
+            return found
+    return None
+
+
+def read_wifi(text):
+    freq, signal = re.search(r"^\s*freq: (\d+)", text, re.M), re.search(r"^\s*signal: (-?\d+) dBm", text, re.M)
+    if not freq or not signal:
+        return None
+    mhz, dbm = int(freq[1]), int(signal[1])
+    band, start = ("2.4", 2407) if mhz < 2500 else ("5", 5000) if mhz < 5925 else ("6", 5950)
+    return {"channel": 14 if mhz == 2484 else (mhz - start) // 5, "band": band, "dbm": dbm,
+            "level": "good" if dbm >= -60 else "average" if dbm >= -70 else "bad"}
+
+
 def power_ok():
     """False when the power supply is too weak now; None when unknown."""
     for name in Path("/sys/class/hwmon").glob("*/name"):
@@ -61,7 +87,7 @@ def status(servers, folder, started):
     memory = dict(line.split(":", 1) for line in read("/proc/meminfo").splitlines())
     disk = shutil.disk_usage(folder)
     return {"servers": [{"name": s[0], "ok": ok} for s, ok in zip(servers, up)],
-            "internet": internet, "address": address(), "power_ok": power_ok(),
+            "internet": internet, "address": address(), "wifi": wifi(), "power_ok": power_ok(),
             "temperature": int(heat) / 1000 if heat else None,
             "memory_free": round(int(memory["MemAvailable"].split()[0]) / int(memory["MemTotal"].split()[0]) * 100),
             "disk_free": disk.free, "disk_total": disk.total, "running": int(time.monotonic() - started)}

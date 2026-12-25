@@ -13,14 +13,14 @@ from unittest import mock
 from PIL import Image
 
 from frame import weather
-from frame.__main__ import Folders, Pool
+from frame.__main__ import Folders, Pool, load_config
 from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, orbit, read_quote
 from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
 from frame.iss import look, passes, satellite
 from frame.memory import Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
 from frame.screen import Screen
-from frame.status import reachable, status
+from frame.status import reachable, read_wifi, status
 from frame.sun import daylight, sun_times
 from frame.sources import Samba, clean
 
@@ -371,6 +371,14 @@ class GalleryScreens(unittest.TestCase):
             get.assert_called_once()
 
 
+class Config(unittest.TestCase):
+    def test_change_minutes(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "c.toml"
+            path.write_text("[change_minutes]\nart = 0\nspace = 0.01\n")
+            self.assertEqual(load_config(path)["change_seconds"], {"space": 6, "art": 0, "comics": 300})
+
+
 class SpaceStation(unittest.TestCase):
     ORBIT = {"OBJECT_NAME": "ISS (ZARYA)", "OBJECT_ID": "1998-067A", "EPOCH": "2026-12-25T04:28:58.967040", "MEAN_MOTION": 15.499865,
              "ECCENTRICITY": 0.0006737, "INCLINATION": 51.6324, "RA_OF_ASC_NODE": 74.7365, "ARG_OF_PERICENTER": 165.0456,
@@ -535,6 +543,13 @@ class Status(unittest.TestCase):
             free = closed.getsockname()
             closed.close()
             self.assertEqual(reachable([s.getsockname(), free]), [True, False])
+
+    def test_wifi(self):
+        read = lambda mhz, dbm: read_wifi(f"Connected to x\n\tSSID: freq: 1\n\tfreq: {mhz}.0\n\tsignal: {dbm} dBm\n")
+        self.assertEqual(read(2437, -62), {"channel": 6, "band": "2.4", "dbm": -62, "level": "average"})
+        self.assertEqual([read(m, -50)["channel"] for m in (2412, 2472, 2484, 5180, 5825, 5955)], [1, 13, 14, 36, 165, 1])
+        self.assertEqual([read(2412, d)["level"] for d in (-60, -61, -70, -71)], ["good", "average", "average", "bad"])
+        self.assertIsNone(read_wifi("Not connected.\n"))
 
     def test_slow_one_is_not_waited_for(self):
         with mock.patch("socket.create_connection", side_effect=lambda *a, **k: time.sleep(2) or mock.Mock()):

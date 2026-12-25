@@ -80,8 +80,9 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #fff;
   border-bottom: 1px solid #333; font-size: 17px; }
 #facts dt { flex: none; color: #c3ccd6; }
 #facts dd { margin: 0; font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#facts .good::before, #facts .bad::before { content: ""; display: inline-block; width: 12px; height: 12px;
+#facts .good::before, #facts .bad::before, #facts .fair::before { content: ""; display: inline-block; width: 12px; height: 12px;
   margin-right: 8px; border-radius: 50%; background: #4cc46a; }
+#facts .fair::before { background: #ffc83d; }
 #facts .bad { color: #ffb74d; }
 #facts .bad::before { border-radius: 2px; background: #ff6b5e; }
 #splash { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center;

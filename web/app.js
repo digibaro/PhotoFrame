@@ -345,6 +345,8 @@ function drawStatus(r) {
     [f.internet, r.internet ? t.reachable : t.unreachable, r.internet],
     [f.groups, wrong.length ? `${label(wrong[0])}: ${problem(wrong[0])}` : t.groupsOn(on.length), !wrong.length],
     [f.address, r.address || t.noNetwork, r.address ? null : false],
+    [f.wifi, r.wifi ? `${t.wifi[r.wifi.level]} (${r.wifi.dbm} dBm)` : t.wifi.none, r.wifi ? { good: true, average: "fair", bad: false }[r.wifi.level] : r.address ? null : false],
+    [f.channel, r.wifi ? `${r.wifi.channel} (${Number(r.wifi.band).toLocaleString(t.locale)} GHz)` : "–", null],
     [f.temperature, r.temperature === null ? t.unknown : `${Math.round(r.temperature)} °C${r.temperature >= 80 ? ` · ${t.warm}` : ""}`,
       r.temperature === null ? null : r.temperature < 80],
     [f.power, r.power_ok === null ? t.unknown : r.power_ok ? t.good : t.weak, r.power_ok],
@@ -355,12 +357,12 @@ function drawStatus(r) {
     [f.running, new Date(Date.now() - r.running * 1000).toLocaleString(t.locale,
       { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), null],
   ];
-  $("#facts").replaceChildren(...list.slice(0, 14).map(([title, value, good]) => {
+  $("#facts").replaceChildren(...list.slice(0, 16).map(([title, value, good]) => {
     const row = document.createElement("div");
     const dt = document.createElement("dt"), dd = document.createElement("dd");
     dt.textContent = title;
     dd.textContent = value;
-    if (good !== null) dd.className = good ? "good" : "bad";
+    if (good !== null) dd.className = good === "fair" ? "fair" : good ? "good" : "bad";
     row.append(dt, dd);
     return row;
   }));
@@ -630,9 +632,11 @@ function turn(by) {
   planTurn();
 }
 
-function planTurn() { // space and art change by themselves; a comic waits for its reader
+function planTurn() { // the next one comes by itself, but not while somebody zooms in or uses the menu
   clearTimeout(turnTimer);
-  if (view === "space" || view === "art") turnTimer = setTimeout(() => (state?.dark === "dark" ? planTurn() : turn(1)), 120000);
+  const wait = GALLERIES.includes(view) ? state?.change_seconds[view] : 0;
+  const inUse = () => state.dark === "dark" || $("#comics").classList.contains("large") || panels.some((p) => !p.hidden);
+  if (wait) turnTimer = setTimeout(() => (inUse() ? planTurn() : turn(1)), wait * 1000);
 }
 
 function openGallery(id) {
@@ -757,7 +761,7 @@ async function setView(value, side = 0) {
 
 // Swiping goes along this row; the finger pulls in the screen next to it.
 let VIEWS = []; // from config.toml
-const ALL = ["clock", "photos", "space", "comics", "art", "status", "news"];
+const ALL = ["clock", "photos", "space", "comics", "art", "news", "status"];
 let slide = 0;
 
 function swipe(right) {

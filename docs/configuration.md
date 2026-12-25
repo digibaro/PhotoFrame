@@ -31,10 +31,21 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 ### Order of the screens
 
 ```toml
-screens = ["clock", "photos", "space", "comics", "art", "status", "news"]
+screens = ["clock", "photos", "space", "comics", "art", "news", "status"]
 ```
 
 From left to right. Move the names to change the order, or leave one out. This line must be above the first `[...]`.
+
+### When the next one comes
+
+```toml
+[change_minutes]         # when the next one comes by itself; 0 = never, only with the buttons
+space = 2
+art = 2
+comics = 5
+```
+
+For the photos this is the button **Every ...** on the screen.
 
 ### Share folders
 

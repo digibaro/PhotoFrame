@@ -6,7 +6,7 @@ Names are given as on the English screen, with the Dutch name in brackets.
 
 Swipe between seven screens. PhotoFrame always starts with the photos.
 
-| Clock and weather | **Photos** | Space | Comics | Art | Status | News |
+| Clock and weather | **Photos** | Space | Comics | Art | News | Status |
 |---|---|---|---|---|---|---|
 | swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x |
 
@@ -65,9 +65,14 @@ The date is at the top left.
 ## Comics
 
 On the day a new comic comes out it is shown first; on other days you get another one from the list. **◀** and **▶** show
-the others. A comic is always shown whole. **Zoom in** in the menu makes it as wide as the screen, to drag up and down.
+the others, and the next one comes by itself after 5 minutes, but not while you zoom in. A comic is always shown whole. **Zoom in** in the menu makes it as wide as the screen, to drag up and down.
 
-For space and art, **Back** and **Next** in the menu do the same.
+For space and art, **Back** and **Next** in the menu do the same. The times are set in [config.toml](configuration.md).
+
+## Status
+
+The Wi-Fi signal is **good** from -60 dBm, **average** from -70 dBm, **bad** below that, and **none** without Wi-Fi.
+Closer to 0 is stronger. It is measured again every 10 seconds.
 
 ## Settings
 
@@ -79,7 +84,7 @@ For space and art, **Back** and **Next** in the menu do the same.
 | Transition (Overgang) | Fade, slide, slow zoom or none |
 | Offline photos (Offline foto's) | Keep 0, 100, 300 or 1000 photos on the Pi for when the share is away. They are not encrypted |
 | Follow the sun (Volg de zon) | Goes gradually to the evening brightness around sunset, and back around sunrise. The night hours go first |
-| Status | Connections, temperature, power supply, free space and version |
+| Status | Connections, Wi-Fi channel and signal, temperature, power supply, free space and version |
 | Language (Taal) | Dutch or English |
 
 By date taken: the dates are read once, in the background. For a very large folder that can take hours; until then the
