@@ -1,7 +1,7 @@
 # Development
 
 A small Python web server for this Pi only, with Chromium full screen in front of it. The page is plain HTML, CSS and
-JavaScript without a build step. Python packages: Pillow, pillow-heif and smbprotocol.
+JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotocol and sgp4.
 
 | File | Task |
 |---|---|
@@ -11,6 +11,8 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif and smbpro
 | `frame/memory.py` | Choices, place in each folder, dates and offline photos |
 | `frame/screen.py`, `sun.py` | Brightness, night hours, sunrise and sunset |
 | `frame/weather.py`, `news.py`, `status.py` | The other screens |
+| `frame/gallery.py` | Space, art and comics |
+| `frame/iss.py` | When the space station can be seen |
 | `frame/geo.py`, `tools/get_places.py` | Place names from a list on the Pi |
 | `web/` | The page; all texts are in `texts.js` |
 

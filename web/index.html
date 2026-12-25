@@ -54,12 +54,34 @@
   </div>
 </div>
 
+<div id="comics" class="view" hidden>
+  <div class="head"><button data-turn="-1">◀</button><div class="name"><h2></h2><span></span></div><button data-turn="1">▶</button></div>
+  <div class="scroll strip"><img alt=""><p class="hint"></p></div>
+  <p class="wait"></p>
+</div>
+
+<div id="space" class="view wide" hidden>
+  <img alt="">
+  <p class="wait"></p>
+  <p class="credit"></p>
+  <div class="cards">
+    <div><small data-t="launch"></small><b id="launch-time"></b><span id="launch-name"></span><span id="launch-place"></span></div>
+    <div><small id="pass-title"></small><b id="pass-time"></b><span id="pass-way"></span><span id="pass-note"></span></div>
+  </div>
+</div>
+
+<div id="art" class="view wide" hidden>
+  <img alt="">
+  <p class="wait"></p>
+  <div class="words"><blockquote id="quote"></blockquote><p id="quote-by"></p><p class="credit"></p></div>
+</div>
+
 <div id="status" class="view" hidden>
   <h2 data-t="status"></h2>
   <dl id="facts"></dl>
 </div>
 
-<div id="dots" hidden><i></i><i></i><i></i><i></i></div>
+<div id="dots" hidden></div>
 
 <div id="controls" class="panel" hidden>
   <div class="row">

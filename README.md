@@ -1,8 +1,8 @@
 # PhotoFrame
 
 A digital picture frame for a Raspberry Pi with a touchscreen. It shows your own photos from a
-Samba share and free pictures from Wikimedia Commons, and has screens for the weather, the news
-and the state of the Pi. The screen texts are in Dutch (default) or English.
+Samba share and free pictures from Wikimedia Commons, and has screens for the weather, the news,
+space, art, comics and the state of the Pi. The screen texts are in Dutch (default) or English.
 
 ![A picture from Wikimedia Commons with the clock](docs/images/photo-clock.png)
 
@@ -10,12 +10,18 @@ and the state of the Pi. The screen texts are in Dutch (default) or English.
 |---|---|
 | ![Clock and weather](docs/images/weather.png) | ![News](docs/images/news.png) |
 
+| Space | Art |
+|---|---|
+| ![Space](docs/images/space.png) | ![Art](docs/images/art.png) |
+
 ## What it does
 
 - **Photos** from one or more share folders, shuffled, by name, by date taken or as on the share
 - **Internet pictures**: landscape, nature, animals and art, with maker and licence
 - **Captions** with description, date, place and folder; place names are looked up on the Pi itself
-- **Swipe** between news, weather, photos and status
+- **Swipe** between comics, news, weather, photos, space, art and status
+- **Space**: recent telescope pictures, the next rocket launch, and when the ISS can be seen above your town
+- **Art**: every day a Dutch masterpiece and a work from the rest of the world, with the quote of the day
 - **Zoom in** on a photo, in more detail than the slideshow shows
 - **Screen** brightness by day, evening and night; it can follow the sun
 - **Offline photos**, optional, for when the share is away
@@ -46,6 +52,11 @@ cp .env.example .env && chmod 600 .env  # user and password of the share
 - Pictures: [Wikimedia Commons](https://commons.wikimedia.org), licence shown with each picture
 - Weather: [Open-Meteo.com](https://open-meteo.com), CC BY 4.0
 - Place names: [GeoNames.org](https://www.geonames.org), CC BY 4.0
+- Space: [ESA/Hubble](https://esahubble.org), [ESA/Webb](https://esawebb.org) and [ESO](https://www.eso.org), CC BY 4.0;
+  launches from [The Space Devs](https://thespacedevs.com), the orbit of the ISS from [CelesTrak](https://celestrak.org)
+- Art: [Rijksmuseum](https://www.rijksmuseum.nl) and [The Met](https://www.metmuseum.org), works in the public domain;
+  quotes from [Wikiquote](https://en.wikiquote.org), CC BY-SA 4.0
+- Comics: the feeds you choose; [Work Chronicles](https://workchronicles.com) and [xkcd](https://xkcd.com) (CC BY-NC 2.5) by default
 - News: the feeds you choose; [NU.nl](https://www.nu.nl) by default
 
 The photo above is "Cuernos del Paine in Torres del Paine National Park" by Pedro Szekely,

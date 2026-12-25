@@ -60,6 +60,7 @@ function setLanguage(language) {
   drawTime();
   drawWeather();
   drawNews();
+  if (GALLERIES.includes(view)) drawGallery(view);
 }
 
 const PICKS = {
@@ -133,6 +134,10 @@ function showState({ asked = posts, ...s }) {
       note: removing && g.chosen ? t.removing : problem(g) || (g.on ? t.on : t.off) })));
   }
   $("#nothing").hidden = $("#samba").children.length > 0;
+  if (s.views.join() !== VIEWS.join()) {
+    VIEWS = s.views;
+    $("#dots").replaceChildren(...VIEWS.map(() => document.createElement("i")));
+  }
   if (view !== s.view) changeView(s.view);
   const photos = view === "photos";
   const over = s.overlay === "on";
@@ -144,7 +149,8 @@ function showState({ asked = posts, ...s }) {
   $("#captions").hidden = !photos;
   $("#captions").classList.toggle("on", s.captions);
   $("#captions small").textContent = s.captions ? t.on : t.off;
-  $("#photo-buttons").hidden = !photos;
+  $("#photo-buttons").hidden = !photos && !GALLERIES.includes(view);
+  $("#pause").hidden = $("#zoom-in").hidden = !photos;
   $("#view").textContent = photos ? t.clock : t.showPhotos;
 }
 
@@ -524,6 +530,121 @@ async function getNews() {
   newsTimer = setTimeout(getNews, news?.age != null || news?.failed || !news?.feeds.length ? 60000 : 1000);
 }
 
+/* ---- space, art and comics ---- */
+
+const GALLERIES = ["space", "art", "comics"];
+const gallery = Object.fromEntries(GALLERIES.map((id) => [id, { data: null, wanted: "", shown: "", bad: "" }]));
+let galleryTimer, turnTimer;
+
+const soon = (time) => {
+  const minutes = Math.max(1, Math.round((time * 1000 - Date.now()) / 60000));
+  return minutes < 90 ? t.inMinutes(minutes) : minutes < 2880 ? t.inHours(Math.round(minutes / 60)) : t.inDays(Math.round(minutes / 1440));
+};
+const dayTime = (time, exact = true) => new Date(time * 1000).toLocaleString(t.locale,
+  { weekday: "short", day: "numeric", month: "short", ...(exact ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) });
+
+function drawGallery(id) {
+  const g = gallery[id], d = g.data, box = $("#" + id);
+  const item = d?.items.find((i) => i.id === g.wanted);
+  const image = box.querySelector("img");
+  const ready = !!item && g.shown === item.id;
+  image.style.visibility = ready ? "" : "hidden";
+  box.querySelector(".wait").textContent = ready ? "" : item ? (g.bad === item.id ? t.galleryFailed : t.galleryWait)
+    : !d || d.busy ? t.galleryWait : d.failed ? t.galleryFailed : t.galleryNone;
+  if (item && !ready && g.bad !== item.id) loadGallery(id, item.id);
+  if (id === "comics") {
+    box.querySelector("h2").textContent = item?.title ?? t.comics;
+    box.querySelector(".name span").textContent = item ? [item.source, item.time ? dayTime(item.time, false) : ""].filter(Boolean).join(" · ") : "";
+    box.querySelector(".hint").textContent = ready ? item.note : "";
+  } else if (id === "space") {
+    box.querySelector(".credit").textContent = item ? `${item.title} · ${item.source}` : "";
+    drawLaunch(d?.launch, d);
+    drawPass(d);
+  } else {
+    const q = d?.quote;
+    box.querySelector(".credit").textContent = item ? [t === texts.nl ? item.title_nl : item.title, item.artist, item.date, item.source].filter(Boolean).join(" · ") : "";
+    $("#quote").textContent = q ? `“${q.text}”` : "";
+    $("#quote").classList.toggle("long", (q?.text.length ?? 0) > 220);
+    $("#quote-by").textContent = q ? `${q.author} · Wikiquote` : "";
+  }
+}
+
+function drawLaunch(l, d) {
+  $("#launch-time").textContent = !l ? (d && !d.busy ? t.noLaunch : "…")
+    : `${dayTime(l.time, l.exact === "time")} · ${soon(l.time)}`;
+  $("#launch-name").textContent = l ? [l.rocket, l.load].filter(Boolean).join(" · ") : "";
+  $("#launch-place").textContent = l ? [l.exact === "day" ? t.launchDay : l.exact ? "" : t.launchUnsure, l.place].filter(Boolean).join(" · ") : "";
+}
+
+function drawPass(d) {
+  const p = d?.pass;
+  $("#pass-title").textContent = t.pass(d?.place ?? state?.place ?? "");
+  $("#pass-time").textContent = p ? `${dayTime(p.start)} · ${p.start * 1000 < Date.now() ? t.passNow : soon(p.start)}`
+    : !d || d.busy ? "…" : d.known ? t.passNone : t.noLaunch;
+  $("#pass-way").textContent = p ? t.passWay(t.winds[p.from], t.winds[p.to], Math.max(1, Math.round((p.end - p.start) / 60))) : "";
+  $("#pass-note").textContent = p ? (p.visible ? t.passSeen(p.height) : t.passHidden(p.height)) : "";
+}
+
+async function loadGallery(id, picture) {
+  const g = gallery[id];
+  if (g.loading === picture) return;
+  g.loading = picture;
+  const fresh = new Image();
+  fresh.alt = "";
+  fresh.draggable = false;
+  fresh.src = `/gallery-picture?id=${picture}`;
+  try { await fresh.decode(); } catch { g.bad = picture; }
+  if (g.loading === picture) g.loading = "";
+  if (g.wanted !== picture) return; // turned to another one meanwhile
+  if (g.bad !== picture) {
+    const { naturalWidth: w, naturalHeight: h } = fresh;
+    if (id === "comics") { // as large as fits; a tall one gets the full width, to drag up and down
+      const room = $("#comics .strip"), whole = Math.min(room.clientWidth / w, room.clientHeight / h);
+      const scale = whole * w > 0.7 * room.clientWidth ? whole : room.clientWidth / w;
+      fresh.style.width = `${Math.round(w * Math.min(scale, 1.6))}px`;
+      room.scrollTop = 0;
+    }
+    if (id === "art") $("#art").classList.toggle("tall", w / h < 1.2);
+    $(`#${id} img`).replaceWith(fresh);
+    g.shown = picture;
+  }
+  if (view === id) drawGallery(id);
+}
+
+function turn(by) {
+  const g = gallery[view], items = g.data?.items ?? [];
+  if (!items.length) return;
+  g.wanted = items[(items.findIndex((i) => i.id === g.wanted) + by + items.length) % items.length].id;
+  g.bad = "";
+  drawGallery(view);
+  planTurn();
+}
+
+function planTurn() { // space and art change by themselves; a comic waits for its reader
+  clearTimeout(turnTimer);
+  if (view === "space" || view === "art") turnTimer = setTimeout(() => (state?.dark === "dark" ? planTurn() : turn(1)), 120000);
+}
+
+function openGallery(id) {
+  gallery[id].wanted = gallery[id].bad = ""; // begin with today's
+  drawGallery(id);
+  getGallery(id);
+  planTurn();
+}
+
+async function getGallery(id) {
+  clearTimeout(galleryTimer);
+  if (view !== id) return;
+  const g = gallery[id];
+  try { g.data = await api(`/api/${id}`); } catch { /* keep what is shown */ }
+  if (view !== id) return;
+  const items = g.data?.items ?? [];
+  if (!items.some((i) => i.id === g.wanted)) g.wanted = items[g.data?.today ?? 0]?.id ?? "";
+  drawGallery(id);
+  clearTimeout(galleryTimer);
+  galleryTimer = setTimeout(() => getGallery(id), g.data && !g.data.busy ? 60000 : 1500);
+}
+
 /* ---- folder explorer ---- */
 
 const PER_PAGE = 6;
@@ -624,11 +745,12 @@ async function setView(value, side = 0) {
 }
 
 // Swiping goes along this row; the finger pulls in the screen next to it.
-const VIEWS = ["news", "clock", "photos", "status"];
+let VIEWS = []; // from config.toml
+const ALL = ["comics", "news", "clock", "photos", "space", "art", "status"];
 let slide = 0;
 
 function swipe(right) {
-  const next = VIEWS[VIEWS.indexOf(view) + (right ? -1 : 1)];
+  const next = VIEWS.includes(view) ? VIEWS[VIEWS.indexOf(view) + (right ? -1 : 1)] : "photos";
   if (next) setView(next, right ? 1 : -1).catch(() => {});
 }
 
@@ -636,7 +758,7 @@ function changeView(next) {
   const box = (id) => (id === "photos" ? null : $("#" + id)); // the photos are always there, behind
   const old = box(view), fresh = box(next), side = slide;
   view = next;
-  for (const id of VIEWS) if (box(id)) { stopMotion(box(id)); box(id).hidden = box(id) !== fresh && !(side && box(id) === old); }
+  for (const id of ALL) if (box(id)) { stopMotion(box(id)); box(id).hidden = box(id) !== fresh && !(side && box(id) === old); }
   const time = { duration: 280, easing: "ease-out" };
   if (side) {
     fresh?.animate([{ transform: `translateX(${-side * 100}%)` }, { transform: "none" }], time);
@@ -649,6 +771,7 @@ function changeView(next) {
   if (next === "clock") { drawTime(); getWeather(); }
   if (next === "news") { $("#headlines").scrollTop = 0; loadPictures(); getNews(); }
   else $("#story-picture").removeAttribute("src");
+  if (GALLERIES.includes(next)) openGallery(next);
   if (next === "status") { drawStatus(null); getStatus().catch(() => {}); }
 }
 
@@ -743,6 +866,7 @@ async function press(b) {
     showState(state);
     plan();
   }
+  else if (GALLERIES.includes(view)) turn(Number(d.turn) || (b.id === "next" ? 1 : -1));
   else go(b.id);
 }
 

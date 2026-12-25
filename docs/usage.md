@@ -4,13 +4,13 @@ Names are given as on the English screen, with the Dutch name in brackets.
 
 ## Screens
 
-Swipe between four screens. PhotoFrame always starts with the photos.
+Swipe between seven screens. PhotoFrame always starts with the photos.
 
-| News | Clock and weather | **Photos** | Status |
-|---|---|---|---|
-| swipe right twice | swipe right | start | swipe left |
+| Comics | News | Clock and weather | **Photos** | Space | Art | Status |
+|---|---|---|---|---|---|---|
+| right 3x | right 2x | swipe right | start | swipe left | left 2x | left 3x |
 
-Dots at the bottom show where you are. Tap the photo, weather or status screen for the menu; the news has a
+Which screens there are, and their order, is set in [config.toml](configuration.md). Dots at the bottom show where you are. Tap a screen for the menu; the news has a
 **Menu** button. The menu closes by itself after 15 seconds.
 
 ## Menu
@@ -46,6 +46,27 @@ more detail, which takes some seconds on slow Wi-Fi. **Done** continues; so do 3
 ## News
 
 Tap a headline for a larger picture and the summary. Drag up or down to scroll.
+
+## Space
+
+A picture from the Hubble, Webb or ESO telescopes, the newest first and another one every 2 minutes, with:
+
+- **Next rocket launch**: your local time, the rocket, its load and the place
+- **ISS**: the next time you can see the space station above the town of the weather. It looks like a bright star that
+  moves steadily. Times count from 10 degrees above the horizon, and only when the sky is dark and the station is in
+  sunlight. When there is no such moment in the next 5 days, the next pass is shown as not visible
+
+## Art
+
+Every day one painting by a Dutch master from the Rijksmuseum and one work from The Met in New York; they change places every
+2 minutes. The quote of the day is from the English Wikiquote.
+
+## Comics
+
+On the day a new comic comes out it is shown first; on other days you get another one from the list. **◀** and **▶** show
+the others. Drag a tall comic up and down.
+
+For space and art, **Back** and **Next** in the menu do the same.
 
 ## Settings
 

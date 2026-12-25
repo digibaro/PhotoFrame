@@ -1,0 +1,266 @@
+"""The screens space, art and comics. What comes from the internet is not trusted:
+texts are shortened and shown as plain text, pictures are decoded and made again."""
+import hashlib
+import json
+import logging
+import random
+import re
+import threading
+import time
+import urllib.parse
+import xml.etree.ElementTree as ET
+from collections import OrderedDict
+from datetime import date, datetime, timezone
+
+from .imaging import enlarge
+from .iss import passes, satellite
+from .news import download, seconds
+from .sources import clean
+
+MOST = 25  # pictures in a list
+ISS = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=json"
+LAUNCHES = "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=6&hide_recent_previous=true&format=json"
+RIJKS = "https://data.rijksmuseum.nl/search/collection?"
+MET = "https://collectionapi.metmuseum.org/public/collection/"
+QUOTE = "https://en.wikiquote.org/w/api.php?"
+MASTERS = ("Rembrandt van Rijn", "Johannes Vermeer", "Frans Hals", "Jan Steen", "Vincent van Gogh", "Jacob van Ruisdael",
+           "Pieter de Hooch", "Judith Leyster", "Hendrick Avercamp", "Aelbert Cuyp", "Rachel Ruysch", "George Hendrik Breitner",
+           "Gerard ter Borch", "Pieter Saenredam", "Jan Willem Pieneman", "Jozef Israëls", "Melchior d'Hondecoeter")
+DUTCH, ENGLISH = "300388256", "300388277"  # languages in the museum's word list
+
+
+def web_json(url):
+    return json.loads(download(url, 3_000_000, {"Accept": "application/ld+json, application/json"}))
+
+
+def identify(url):
+    return hashlib.sha256(url.encode()).hexdigest()[:16]
+
+
+class Kept:
+    """Something from the internet: what is known now, renewed in the background when it is old."""
+    retry = 300  # seconds
+
+    def __init__(self, what, load, fresh):
+        self.what, self.load, self.fresh, self.lock = what, load, fresh, threading.Lock()
+        self.value, self.key, self.next_try, self.busy, self.failed = None, None, 0.0, False, False
+
+    def get(self, key=None):
+        with self.lock:
+            now = time.monotonic()
+            if not self.busy and (now >= self.next_try or key != self.key):
+                self.busy, self.key = True, key
+                threading.Thread(target=self.renew, args=(key,), daemon=True).start()
+            return self.value
+
+    def renew(self, key):
+        try:
+            value = self.load() if key is None else self.load(key)
+        except Exception as exc:
+            logging.warning("%s: %s: %s", self.what, type(exc).__name__, exc)
+            value = None
+        with self.lock:
+            self.busy, self.failed = False, value is None
+            self.value = self.value if value is None else value
+            self.next_try = time.monotonic() + (self.retry if value is None else self.fresh)
+
+
+def feed_pictures(data, source):
+    """The pictures in an RSS or Atom feed."""
+    items = []
+    for e in ET.fromstring(data).iter():
+        if e.tag.rsplit("}", 1)[-1] not in ("item", "entry"):
+            continue
+        found, url, note = {}, "", ""
+        for k in e:
+            tag = k.tag.rsplit("}", 1)[-1]
+            found.setdefault(tag, k.text or "")
+            image = re.search(r"<img\b[^>]*>", k.text or "") if tag in ("encoded", "content", "description", "summary") else None
+            address = image and re.search(r'\bsrc="(https?://[^"]+)"', image[0])
+            if address and not url:
+                url = clean(address[1], 1000)
+                hint = re.search(r'\btitle="([^"]*)"', image[0])
+                note = clean(hint[1], 400) if hint else ""
+        for k in e:
+            if not url and k.tag.rsplit("}", 1)[-1] == "enclosure" and (k.get("type") or "").startswith("image"):
+                url = (k.get("url") or "")[:1000]
+        if url:
+            items.append({"title": re.sub(r"(?i)^\(comic\)\s*", "", clean(found.get("title", ""), 150)), "note": note, "source": source, "url": url,
+                          "time": seconds(found.get("pubDate") or found.get("published") or found.get("updated")),
+                          "id": identify(url)})
+        if len(items) >= MOST:
+            break
+    return items
+
+
+class Feeds:
+    def __init__(self, feeds):
+        self.feeds = {clean(k, 40): str(v) for k, v in feeds.items()}
+        self.found = {}
+
+    def load(self):
+        good = 0
+        for name, url in self.feeds.items():
+            try:
+                self.found[name] = feed_pictures(download(url, 5_000_000), name)
+                good += 1
+            except Exception as exc:  # the other feeds still count
+                logging.warning("feed: %s: %s: %s", name, type(exc).__name__, exc)
+        if self.feeds and not good:
+            raise ValueError("no feed could be read")
+        return sorted((i for items in self.found.values() for i in items), key=lambda i: -i["time"])[:2 * MOST]
+
+
+def launches():
+    found = []
+    for r in web_json(LAUNCHES)["results"]:
+        when = datetime.fromisoformat(r["net"])
+        rocket, _, load = str(r["name"]).partition("|")
+        pad = r.get("pad") or {}
+        exact = (r.get("net_precision") or {}).get("name")
+        found.append({"time": int(when.timestamp()), "rocket": clean(rocket, 60), "load": clean(load, 80),
+                      "place": clean((pad.get("location") or {}).get("name", ""), 90),
+                      "exact": "time" if exact in ("Second", "Minute", "Hour") else "day" if exact == "Day" else ""})
+    return found
+
+
+def rijks(rng):
+    painter = rng.choice(MASTERS)
+    list_ = web_json(RIJKS + urllib.parse.urlencode({"type": "painting", "imageAvailable": "true", "creator": painter}))
+    work = web_json(rng.choice(list_["orderedItems"])["id"])
+    names = {}
+    for n in work["identified_by"]:
+        if n.get("type") == "Name" and isinstance(n.get("content"), str):
+            for language in n.get("language", []):
+                names.setdefault(language["id"].rsplit("/", 1)[-1], clean(n["content"], 150))
+    other = next(iter(names.values()), "")
+    dates = [n for n in work.get("produced_by", {}).get("timespan", {}).get("identified_by", []) if isinstance(n.get("content"), str)]
+    seen = web_json(work["shows"][0]["id"])
+    file = web_json(seen["digitally_shown_by"][0]["id"])["access_point"][0]["id"]
+    return {"title": names.get(ENGLISH, other), "title_nl": names.get(DUTCH, other), "artist": painter,
+            "date": clean(dates[0]["content"], 40) if dates else "", "source": "Rijksmuseum",
+            "url": file.replace("/full/max/", "/full/!1600,1600/")}
+
+
+def met(rng):
+    found = web_json(MET + "v1.1/search?" + urllib.parse.urlencode(
+        {"isHighlight": "true", "hasImages": "true", "medium": "Paintings", "q": "painting"}))["objectIDs"]
+    work = web_json(f"{MET}v1/objects/{int(rng.choice(found))}")
+    if not work.get("isPublicDomain") or not work.get("primaryImageSmall"):
+        raise ValueError("no free picture")
+    return {"title": clean(work["title"], 150), "title_nl": clean(work["title"], 150), "date": clean(work.get("objectDate", ""), 40),
+            "artist": clean(work.get("artistDisplayName") or work.get("culture") or "", 80),
+            "source": "The Met, New York", "url": work["primaryImageSmall"]}
+
+
+def works(day):
+    """One Dutch masterpiece and one work from the rest of the world; the same all day."""
+    found = []
+    for museum in (rijks, met):
+        rng = random.Random(f"{day} {museum.__name__}")
+        for _ in range(6):
+            try:
+                work = museum(rng)
+                found.append({**work, "id": identify(work["url"])})
+                break
+            except (KeyError, IndexError, TypeError, ValueError) as exc:  # this one has no picture: take another
+                logging.info("art: %s: %s", museum.__name__, exc)
+            except OSError as exc:
+                logging.warning("art: %s: %s", museum.__name__, exc)
+                break
+    return found or None
+
+
+def quote(day):
+    d = date.fromisoformat(day)
+    page = f"Wikiquote:Quote of the day/{d:%B} {d.day}, {d.year}"
+    text = web_json(QUOTE + urllib.parse.urlencode(
+        {"action": "parse", "page": page, "prop": "text", "format": "json", "formatversion": 2}))["parse"]["text"]
+    return read_quote(text)
+
+
+def read_quote(text):
+    text = clean(re.sub(r"(?s)<style.*?</style>", " ", text), 5000)
+    found = re.search(r"“\s*(.+)\s*”\s*[—–~]\s*(.+?)\s*[—–~]?\s*$", text)
+    if not found:
+        raise ValueError("no quote found")
+    words = re.sub(r"\s+([,.;:!?’])", r"\1", found[1]).strip()
+    if len(words) > 420:
+        words = words[:420].rsplit(" ", 1)[0] + " …"
+    return {"text": words, "author": clean(found[2], 80)}
+
+
+class Galleries:
+    names = ("space", "art", "comics")
+
+    def __init__(self, cfg, place, spots):
+        """`place` gives the name of the chosen town, `spots` knows where the towns are."""
+        self.place, self.spots = place, spots
+        self.space_feeds = Kept("space pictures", Feeds(cfg.get("space", {}).get("feeds", {})).load, 6 * 3600)
+        self.comic_feeds = Kept("comics", Feeds(cfg.get("comics", {}).get("feeds", {})).load, 2 * 3600)
+        self.launches = Kept("launches", launches, 3600)
+        self.orbit = Kept("space station", lambda: web_json(ISS)[0], 12 * 3600)
+        self.passes = Kept("space station", self.find_passes, 6 * 3600)
+        self.works, self.quote = Kept("art", works, 86400), Kept("quote", quote, 86400)
+        self.pictures, self.loading = OrderedDict(), threading.Lock()
+
+    def find_passes(self, place):
+        return {"place": place, "passes": passes(satellite(self.orbit.value), self.spots[place], time.time())}
+
+    def parts(self, name):
+        return {"space": (self.space_feeds, self.launches, self.orbit, self.passes),
+                "art": (self.works, self.quote), "comics": (self.comic_feeds,)}[name]
+
+    def known(self, name):
+        today = date.today().isoformat()
+        return (self.space_feeds.get() if name == "space" else self.comic_feeds.get() if name == "comics"
+                else self.works.get(today)) or []
+
+    def get(self, name):
+        now, items = time.time(), self.known(name)
+        answer = {"items": [{k: v for k, v in i.items() if k != "url"} for i in items]}
+        if name == "space":
+            answer["launch"] = next((x for x in self.launches.get() or [] if x["time"] > now), None)
+            place = self.place()
+            found = self.passes.get(place) if self.orbit.get() else None
+            found = found if found and found["place"] == place else None
+            answer["place"], answer["known"] = place, bool(found)
+            answer["pass"] = next((p for p in found["passes"] if p["end"] > now), None) if found else None
+        elif name == "art":
+            answer["quote"] = self.quote.get(date.today().isoformat())
+        else:  # a new comic on the day it comes out, and otherwise another one every day
+            answer["today"] = 0 if not items or now - items[0]["time"] < 86400 else date.today().toordinal() % len(items)
+        parts = self.parts(name)
+        return {**answer, "busy": any(p.busy for p in parts), "failed": parts[0].failed}
+
+    def picture(self, id_):
+        """A picture from one of the lists, or None."""
+        lists = (self.space_feeds.value, self.works.value, self.comic_feeds.value)
+        item = next((i for items in lists for i in items or [] if id_ and i["id"] == id_), None)
+        if not item:
+            return None
+        with self.loading:
+            if id_ not in self.pictures:
+                try:
+                    self.pictures[id_] = enlarge(download(item["url"], 15_000_000), 1600, "white")
+                except Exception as exc:
+                    logging.warning("picture: %s: %s", type(exc).__name__, exc)
+                    return None
+                while len(self.pictures) > 16:
+                    self.pictures.popitem(last=False)
+            self.pictures.move_to_end(id_)
+            return self.pictures[id_]
+
+    def prepare(self, names, stop):
+        """Get the first pictures ready, so that they are there at the first swipe."""
+        wait = 45
+        while not stop.wait(wait):
+            wait = 1800
+            for name in names:
+                self.get(name)
+            if stop.wait(20):
+                return
+            for name in names:
+                answer = self.get(name)
+                for item in answer["items"][:2] if name == "art" else answer["items"][answer.get("today", 0):][:1]:
+                    self.picture(item["id"])

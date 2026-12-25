@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import VERSION
+from .gallery import Galleries
 from .geo import Towns
 from .imaging import enlarge, show
 from .memory import DELAYS, NUMBERS, OPTIONS, STORES, Bookmarks, Choices, Dates, Store
@@ -39,6 +40,8 @@ def load_config(path=None):
             else:
                 cfg[key] = value
     cfg["data"] = str(BASE / "data")
+    wanted = [s for s in dict.fromkeys(cfg["screens"]) if s in OPTIONS["view"]]
+    cfg["screens"] = wanted if "photos" in wanted else ["photos", *wanted]
     cfg["seconds_per_picture"] = max(5, int(cfg["seconds_per_picture"]))
     return cfg
 
@@ -139,7 +142,7 @@ class Pool:
             return next((p for p in self.shown if p["id"] == id_), None)
 
 
-def make_handler(pool, cfg, choices, folders, weather, news, screen, on_exit):
+def make_handler(pool, cfg, choices, folders, weather, news, galleries, screen, on_exit):
     started = time.monotonic()
     hosts = {f"127.0.0.1:{cfg['port']}", f"localhost:{cfg['port']}"}
 
@@ -171,6 +174,7 @@ def make_handler(pool, cfg, choices, folders, weather, news, screen, on_exit):
                     "place": choices.place, "places": list(weather.spots),
                     "clock_ok": CLOCK_SET.exists(), "dark": screen.report(), "backlight": bool(screen.device),
                     "most": folders.most, "level": screen.level, "sun_times": screen.sun(),
+                    "views": cfg["screens"],
                     "groups": [{"id": s.id, "kind": s.kind, "label": s.label, "on": s.on, "status": s.status,
                                 "chosen": s.id.startswith("chosen:"), "deep": getattr(s, "deep", True),
                                 "progress": getattr(s, "progress", "")} for s in pool.sources]}
@@ -195,6 +199,11 @@ def make_handler(pool, cfg, choices, folders, weather, news, screen, on_exit):
                 return self.reply(news.get())
             if url.path == "/news-picture":
                 body = news.picture(parse_qs(url.query).get("id", [""])[0])
+                return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
+            if url.path.removeprefix("/api/") in galleries.names:
+                return self.reply(galleries.get(url.path.removeprefix("/api/")))
+            if url.path == "/gallery-picture":
+                body = galleries.picture(parse_qs(url.query).get("id", [""])[0])
                 return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
             if url.path == "/api/weather":
                 return self.reply({**weather.get(choices.place), "clock_ok": CLOCK_SET.exists()})
@@ -501,12 +510,15 @@ def main():
         choices.place = next(iter(own), DEFAULT)
     stop, screen = threading.Event(), Screen(
         choices, args.backlight, lambda: weather.spots.get(choices.place))
+    galleries = Galleries(cfg, lambda: choices.place, weather.spots)
     server = ThreadingHTTPServer(("127.0.0.1", cfg["port"]), make_handler(
-        pool, cfg, choices, folders, weather, News(cfg.get("news", {})), screen, stop.set))
+        pool, cfg, choices, folders, weather, News(cfg.get("news", {})), galleries, screen, stop.set))
     server.daemon_threads = True
     for s in pool.sources:
         s.start()
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=galleries.prepare, daemon=True,
+                     args=([n for n in galleries.names if n in cfg["screens"]], stop)).start()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     browser = None if args.no_browser else Browser(cfg["port"], pool)

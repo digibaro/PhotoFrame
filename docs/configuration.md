@@ -23,6 +23,7 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 | `seconds_per_picture` | Time per photo until you choose another on the screen; at least 5 |
 | `captions` | Captions on or off until you choose on the screen |
 | `width`, `height` | Size of the screen in pixels |
+| `screens` | The screens from left to right; leave out what you do not want. `photos` is always there |
 | `port` | Port of the web server, reachable only from the Pi |
 | `[samba]` `port` | Port of the file server, normally 445 |
 | `[samba]` `rescan_minutes` | How often folders are checked for new photos |
@@ -58,6 +59,18 @@ minutes = 15    # at least 5
 "NU.nl" = "https://www.nu.nl/rss/Algemeen"
 ```
 
+### Space and comics
+
+RSS or Atom feeds with pictures.
+
+```toml
+[space.feeds]
+"ESA/Hubble" = "https://esahubble.org/images/potw/feed/"
+
+[comics.feeds]
+"xkcd" = "https://xkcd.com/rss.xml"
+```
+
 ### Internet pictures
 
 Each line is a button with pages on commons.wikimedia.org. `/*` means the page and all pages below it, and `Category:...`
@@ -76,5 +89,8 @@ Flowers = ["Category:Featured pictures of flowers"]
 | Wikimedia Commons | Requests for pictures, when an internet group is on |
 | Open-Meteo.com | The coordinates of the chosen town, while the weather is shown |
 | The news feeds | Requests for headlines and pictures, while the news is shown |
+| The space and comic feeds, The Space Devs, CelesTrak, Rijksmuseum, The Met, Wikiquote | Requests for pictures and texts, while such a screen is shown and every half hour in advance, so that it opens quickly. Not for screens you leave out |
+
+The passes of the ISS are calculated on the Pi: your town is not sent for that.
 
 Your photos, their positions and your server names are never sent.

@@ -36,9 +36,9 @@ class Redirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download(url, most):
+def download(url, most, headers={}):
     public(url)
-    req = urllib.request.Request(url, headers={"User-Agent": "PhotoFrame/0.1"})
+    req = urllib.request.Request(url, headers={"User-Agent": "PhotoFrame/0.1", **headers})
     with urllib.request.build_opener(Redirects).open(req, timeout=15) as r:
         data = r.read(most + 1)
     if len(data) > most:

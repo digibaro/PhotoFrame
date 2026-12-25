@@ -74,7 +74,7 @@ def description(im, exif):
     return ""
 
 
-def load(data, size):
+def load(data, size, behind="black"):
     """Return (the upright picture, its details). Large JPEGs may come smaller, but not below `size`."""
     with Image.open(io.BytesIO(data)) as im:
         if im.width * im.height > Image.MAX_IMAGE_PIXELS:
@@ -89,13 +89,13 @@ def load(data, size):
         im = ImageOps.exif_transpose(im)
         if im.mode in ("RGBA", "LA", "P"):
             im = im.convert("RGBA")
-            im = Image.alpha_composite(Image.new("RGBA", im.size, "black"), im)
+            im = Image.alpha_composite(Image.new("RGBA", im.size, behind), im)
         return im.convert("RGB"), details
 
 
-def enlarge(data, most=3200):
+def enlarge(data, most=3200, behind="black"):
     """The picture with much more detail, to zoom in on."""
-    im, _ = load(data, (most, most))
+    im, _ = load(data, (most, most), behind)
     im.thumbnail((most, most), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=88)

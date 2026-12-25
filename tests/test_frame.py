@@ -12,7 +12,9 @@ from PIL import Image
 
 from frame import weather
 from frame.__main__ import Folders, Pool
+from frame.gallery import Feeds, Galleries, Kept, feed_pictures, read_quote, works
 from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
+from frame.iss import look, passes, satellite
 from frame.memory import Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
 from frame.screen import Screen
@@ -288,6 +290,85 @@ class NewsFeeds(unittest.TestCase):
 
     def test_no_feeds(self):
         self.assertEqual(News({}).get()["items"], [])
+
+
+class GalleryScreens(unittest.TestCase):
+    FEED = b"""<rss xmlns:c="http://purl.org/rss/1.0/modules/content/"><channel>
+      <item><title>Strip</title><c:encoded>&lt;p&gt;&lt;img src="https://x.nl/a.png?a=1&amp;amp;b=2" title="Grap &amp;amp; meer"&gt;</c:encoded>
+        <enclosure type="image/png" url="https://x.nl/big.png"/><pubDate>Fri, 25 Dec 2026 10:00:00 +0100</pubDate></item>
+      <item><title>Foto</title><description>Tekst</description><enclosure type="image/jpeg" url="https://x.nl/b.jpg"/></item>
+      <item><title>Film</title><description>&lt;img src="/thumb.jpg"&gt;</description><enclosure type="video/mp4" url="https://x.nl/c.mp4"/></item>
+      </channel></rss>"""
+
+    def test_feed(self):
+        a, b = feed_pictures(self.FEED, "S")
+        self.assertEqual((a["url"], a["note"], a["time"]), ("https://x.nl/a.png?a=1&b=2", "Grap & meer", 1798189200))
+        self.assertEqual((b["title"], b["url"], b["note"]), ("Foto", "https://x.nl/b.jpg", ""))
+
+    def test_one_feed_away(self):
+        f = Feeds({"A": "https://a", "B": "https://b"})
+        answers = {"https://a": self.FEED}
+        with mock.patch("frame.gallery.download", side_effect=lambda url, most: answers[url]):
+            self.assertEqual([i["title"] for i in f.load()], ["Strip", "Foto"])
+            answers.clear()
+            with self.assertRaises(ValueError):
+                f.load()
+
+    def test_quote(self):
+        q = read_quote("<style>.x{}</style><td>“</td><td><i>Be <a href='x'>kind</a> , always <br/> &amp; now .</i></td><td>”</td><p>~ <a>A. Writer</a> ~</p>")
+        self.assertEqual(q, {"text": "Be kind, always & now.", "author": "A. Writer"})
+        self.assertLess(len(read_quote("“ " + "word " * 300 + "” — B")["text"]), 425)
+        with self.assertRaises(ValueError):
+            read_quote("nothing here")
+
+    def test_kept_keeps_old_value(self):
+        answers = ["a"]
+        k = Kept("x", lambda: answers.pop(), 0)
+        k.renew(None)
+        k.renew(None)
+        self.assertEqual((k.value, k.failed), ("a", True))
+
+    def test_works_same_all_day_and_one_museum_away(self):
+        def museum(rng):
+            return {"title": str(rng.random()), "url": "https://x.nl/1"}
+
+        def away(rng):
+            raise OSError
+        museum.__name__, away.__name__ = "rijks", "met"
+        with mock.patch("frame.gallery.rijks", museum), mock.patch("frame.gallery.met", away):
+            self.assertEqual(works("2026-12-25"), works("2026-12-25"))
+            self.assertNotEqual(works("2026-12-25"), works("2026-12-26"))
+            self.assertEqual(len(works("2026-12-25")), 1)
+
+    def test_answers(self):
+        g = Galleries({}, lambda: "Utrecht", {"Utrecht": [52.09, 5.12]})
+        now = time.time()
+        for part, value, key in ((g.comic_feeds, feed_pictures(self.FEED, "S"), None), (g.launches, [{"time": now - 5}, {"time": now + 5}], None),
+                                 (g.space_feeds, [], None), (g.orbit, {}, None),
+                                 (g.passes, {"place": "Elders", "passes": [{"end": now + 9}]}, "Utrecht")):
+            part.value, part.key, part.next_try = value, key, float("inf")
+        self.assertNotIn("url", g.get("comics")["items"][0])
+        space = g.get("space")
+        self.assertEqual((space["launch"]["time"], space["pass"], space["known"]), (now + 5, None, False))  # not of another town
+        with mock.patch("frame.gallery.download", return_value=picture(2000, 1000)) as get:
+            self.assertEqual(Image.open(io.BytesIO(g.picture(g.comic_feeds.value[0]["id"]))).size, (1600, 800))
+            self.assertIsNone(g.picture("https://other"))
+            get.assert_called_once()
+
+
+class SpaceStation(unittest.TestCase):
+    ORBIT = {"OBJECT_NAME": "ISS (ZARYA)", "OBJECT_ID": "1998-067A", "EPOCH": "2026-12-25T04:28:58.967040", "MEAN_MOTION": 15.499865,
+             "ECCENTRICITY": 0.0006737, "INCLINATION": 51.6324, "RA_OF_ASC_NODE": 74.7365, "ARG_OF_PERICENTER": 165.0456,
+             "MEAN_ANOMALY": 195.0733, "EPHEMERIS_TYPE": 0, "CLASSIFICATION_TYPE": "U", "NORAD_CAT_ID": 25544, "ELEMENT_SET_NO": 999,
+             "REV_AT_EPOCH": 1, "BSTAR": 0.0001, "MEAN_MOTION_DOT": 0.0001, "MEAN_MOTION_DDOT": 0}
+
+    def test_passes(self):
+        sat, spot = satellite(self.ORBIT), [52.09, 5.12]
+        found = passes(sat, spot, 1798180000, 2)
+        self.assertTrue(found)
+        for p in found:
+            self.assertTrue(10 < p["height"] <= 90 and 60 <= p["end"] - p["start"] < 480, p)
+            self.assertAlmostEqual(look(sat, spot, p["start"])[0] > 10, True)
 
 
 class Reading(unittest.TestCase):

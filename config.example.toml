@@ -5,6 +5,9 @@ width = 800
 height = 480
 port = 8080              # only reachable from this Pi
 
+# The screens from left to right; leave out what you do not want. It starts with the photos.
+screens = ["comics", "news", "clock", "photos", "space", "art", "status"]
+
 [samba]                  # read only: the frame never changes files
 port = 445
 rescan_minutes = 60
@@ -21,6 +24,15 @@ minutes = 15             # renew this often, only while the news is on the scree
 
 [news.feeds]             # name = "address of an RSS or Atom feed"; several are mixed, newest first
 "NU.nl" = "https://www.nu.nl/rss/Algemeen"
+
+[space.feeds]            # pictures for the space screen: RSS or Atom feeds with pictures
+"ESA/Hubble" = "https://esahubble.org/images/potw/feed/"
+"ESA/Webb" = "https://esawebb.org/images/potm/feed/"
+"ESO" = "https://www.eso.org/public/images/potw/feed/"
+
+[comics.feeds]           # comics: RSS or Atom feeds with pictures
+"Work Chronicles" = "https://workchronicles.com/feed/"
+"xkcd" = "https://xkcd.com/rss.xml"
 
 [internet.groups]        # each line is a button: pages on commons.wikimedia.org
 # "/*" means the page and all pages below it; "Category:..." also works
