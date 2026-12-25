@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="nl" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>PhotoFrame</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" class="defs">
+  <symbol id="cloud-shape" viewBox="0 0 64 64"><path d="M18 46a11 11 0 0 1-1-22 15 15 0 0 1 28-3 12.500 12.500 0 0 1 2 25z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 64 64"><circle cx="32" cy="32" r="13" fill="#ffc83d"/><path d="M32 4v9M32 51v9M4 32h9M51 32h9M12 12l6.500 6.500M45.500 45.500L52 52M52 12l-6.500 6.500M18.500 45.500L12 52" stroke="#ffc83d" stroke-width="5" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 64 64"><path d="M40 8a25 25 0 1 0 16 34A21 21 0 0 1 40 8z" fill="#f4e7b0"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 64 64"><use href="#cloud-shape" fill="#cfd8e3"/></symbol>
+  <symbol id="i-sun-cloud" viewBox="0 0 64 64"><use href="#i-sun" x="22" y="0" width="40" height="40"/><use href="#cloud-shape" y="10" width="56" height="56" fill="#cfd8e3"/></symbol>
+  <symbol id="i-moon-cloud" viewBox="0 0 64 64"><use href="#i-moon" x="28" y="0" width="34" height="34"/><use href="#cloud-shape" y="10" width="56" height="56" fill="#cfd8e3"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 64 64"><path d="M10 20h44M16 32h38M10 44h36" stroke="#aab4c0" stroke-width="6" stroke-linecap="round"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 64 64"><use href="#cloud-shape" y="-8" fill="#cfd8e3"/><path d="M20 46l-4 11M33 46l-4 11M46 46l-4 11" stroke="#5ab0ff" stroke-width="5" stroke-linecap="round"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 64 64"><use href="#cloud-shape" y="-8" fill="#cfd8e3"/><g fill="#fff"><circle cx="18" cy="48" r="4"/><circle cx="32" cy="56" r="4"/><circle cx="46" cy="48" r="4"/></g></symbol>
+  <symbol id="i-thunder" viewBox="0 0 64 64"><use href="#cloud-shape" y="-8" fill="#9aa6b5"/><path d="M34 34L23 49h8l-4 13 14-18h-8l5-10z" fill="#ffd23d"/></symbol>
+</svg>
+<img class="photo" alt="">
+<img class="photo" alt="">
+<p id="message"></p>
+<p id="caption"></p>
+<div id="overlay" hidden><div id="over-time"></div><div id="over-date"></div></div>
+
+<div id="clock" hidden>
+  <div class="now">
+    <div>
+      <div id="time"></div>
+      <div id="date"></div>
+      <div id="clock-note"></div>
+    </div>
+    <div class="current">
+      <svg id="now-icon"><use></use></svg>
+      <div id="now-temp"></div>
+      <div id="now-text"></div>
+      <div id="now-more"></div>
+    </div>
+  </div>
+  <div id="days"></div>
+  <div class="foot"><button data-open="places" id="place"></button><span id="weather-note"></span></div>
+</div>
+
+<div id="news" class="view" hidden>
+  <div class="head"><h2 data-t="news"></h2><span id="news-note"></span><button data-open="controls">Menu</button></div>
+  <div class="scroll" id="headlines"></div>
+  <div id="article" hidden>
+    <div class="story"><img id="story-picture" alt=""><div><h2 id="story-title"></h2><p id="story-note"></p></div></div>
+    <p id="story-text"></p>
+    <button id="story-done" class="low" data-t="done"></button>
+  </div>
+</div>
+
+<div id="status" class="view" hidden>
+  <h2 data-t="status"></h2>
+  <dl id="facts"></dl>
+</div>
+
+<div id="dots" hidden><i></i><i></i><i></i><i></i></div>
+
+<div id="controls" class="panel" hidden>
+  <div class="row">
+    <button data-open="pictures" data-t="pictures"></button>
+    <button id="choose-folder" data-t="folder"></button>
+    <button id="view"></button>
+    <button data-pick="seconds"><span data-t="every"></span> <span id="seconds"></span></button>
+  </div>
+  <div class="row" id="photo-buttons">
+    <button id="previous" data-t="previous"></button>
+    <button id="pause"></button>
+    <button id="zoom-in" data-t="zoom"></button>
+    <button id="next" data-t="next"></button>
+  </div>
+  <div class="row">
+    <button id="over"><span data-t="overlay"></span><small></small></button>
+    <button id="captions"><span data-t="caption"></span><small></small></button>
+    <button data-open="settings" data-t="settings"></button>
+    <button data-open="power" data-t="power"></button>
+  </div>
+</div>
+
+<div id="pictures" class="panel solid" hidden>
+  <div class="scroll">
+    <h2 data-t="internet"></h2><div class="grid" id="internet"></div>
+    <h2 data-t="share"></h2><div class="grid" id="samba"></div>
+    <p id="nothing" data-t="nothing" hidden></p>
+  </div>
+  <div class="row">
+    <button data-pick="order" class="low"><span data-t="order"></span><small id="order-name"></small></button>
+    <button id="remove" class="low" data-t="remove"></button>
+    <button data-open="controls" class="low" data-t="done"></button>
+  </div>
+</div>
+
+<div id="explorer" class="panel solid" hidden>
+  <div class="where"><div class="path"><b id="where"></b><span id="count"></span><span id="hint"></span></div>
+    <button id="deep" class="low"><span data-t="subfolders"></span><small></small></button></div>
+  <div id="folders"></div>
+  <div class="row tight">
+    <button id="up" class="low" data-t="up"></button>
+    <button id="page-back" class="low small">◀</button>
+    <span id="page"></span>
+    <button id="page-on" class="low small">▶</button>
+    <button id="show-folder" class="low main" data-t="showFolder"></button>
+    <button data-open="controls" class="low" data-t="cancel"></button>
+  </div>
+</div>
+
+<div id="pick" class="panel solid" hidden>
+  <h2 id="pick-title"></h2>
+  <div class="grid" id="choices"></div>
+  <p id="pick-note"></p>
+  <div class="row">
+    <button id="restart-order" class="low" data-t="restartOrder"></button>
+    <button id="pick-done" class="low" data-t="done"></button>
+  </div>
+</div>
+
+<div id="settings" class="panel solid" hidden>
+  <h2 data-t="settings"></h2>
+  <div class="grid three">
+    <button data-open="screen"><span data-t="screen"></span><small id="v-screen"></small></button>
+    <button data-pick="order"><span data-t="order"></span><small id="v-order"></small></button>
+    <button data-pick="fit"><span data-t="fit"></span><small id="v-fit"></small></button>
+    <button data-pick="transition"><span data-t="transition"></span><small id="v-transition"></small></button>
+    <button data-pick="store"><span data-t="store"></span><small id="v-store"></small></button>
+    <button data-open="sun"><span data-t="sun"></span><small id="v-sun"></small></button>
+    <button id="to-status"><span data-t="status"></span><small id="v-status"></small></button>
+    <button id="language"><span data-t="language"></span><small data-t="languageName"></small></button>
+  </div>
+  <button data-open="controls" class="low" data-t="done"></button>
+</div>
+
+<div id="screen" class="panel solid" hidden>
+  <div class="line"><b data-t="byDay"></b>
+    <button data-step="brightness" data-by="-10">−</button><span class="value" id="n-brightness"></span><button data-step="brightness" data-by="10">+</button>
+    <span id="dimming"><b data-t="night" class="short"></b>
+    <button data-step="dim_level" data-by="-2">−</button><span class="value" id="n-dim_level"></span><button data-step="dim_level" data-by="2">+</button></span></div>
+  <div class="line"><b data-t="byNight"></b><div class="grid three" id="nights"></div></div>
+  <div class="line" id="times"><b data-t="from"></b>
+    <button data-step="night_from" data-by="-30">−</button><span class="value" id="n-night_from"></span><button data-step="night_from" data-by="30">+</button>
+    <b data-t="to" class="short"></b>
+    <button data-step="night_to" data-by="-30">−</button><span class="value" id="n-night_to"></span><button data-step="night_to" data-by="30">+</button></div>
+  <button data-open="settings" class="low" data-t="done"></button>
+</div>
+
+<div id="sun" class="panel solid" hidden>
+  <div class="line"><b data-t="sun"></b><div class="grid" id="suns"></div></div>
+  <div class="line" id="evening"><b data-t="evening"></b>
+    <button data-step="evening" data-by="-10">−</button><span class="value" id="n-evening"></span><button data-step="evening" data-by="10">+</button></div>
+  <p id="sun-note"></p>
+  <button data-open="settings" class="low" data-t="done"></button>
+</div>
+
+<div id="places" class="panel solid" hidden>
+  <h2 data-t="placeTitle"></h2>
+  <div class="grid dense" id="towns"></div>
+  <button id="places-done" class="low" data-t="done"></button>
+</div>
+
+<div id="power" class="panel solid" hidden>
+  <h2 data-t="power"></h2>
+  <div class="row">
+    <button data-power="close"><span data-t="close"></span><small></small></button>
+    <button data-power="reboot"><span data-t="restart"></span><small></small></button>
+    <button data-power="poweroff"><span data-t="shutdown"></span><small></small></button>
+  </div>
+  <p id="power-note"></p>
+  <button data-open="controls" class="low" data-t="cancel"></button>
+</div>
+
+<div id="zoom" hidden>
+  <img id="zoomed" alt="" draggable="false">
+  <span id="zoom-note"></span>
+  <div class="row">
+    <button data-zoom="out">−</button>
+    <button data-zoom="in">+</button>
+    <button data-zoom="done" data-t="done"></button>
+  </div>
+</div>
+<div id="splash">
+  <svg viewBox="0 0 200 200" width="190" height="190">
+    <defs>
+      <linearGradient id="g-frame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset=".5" stop-color="#ff5f6d"/><stop offset="1" stop-color="#7b5cff"/></linearGradient>
+      <linearGradient id="g-hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a5c"/><stop offset="1" stop-color="#7b5cff"/></linearGradient>
+      <clipPath id="inside"><rect x="30" y="30" width="140" height="140" rx="26"/></clipPath>
+    </defs>
+    <rect x="12" y="12" width="176" height="176" rx="44" fill="none" stroke="url(#g-frame)" stroke-width="12"/>
+    <g clip-path="url(#inside)">
+      <circle cx="132" cy="70" r="17" fill="#ffc83d"/>
+      <path d="M92 180l40-62q7-10 14 0l44 62z" fill="#7b5cff" opacity=".75"/>
+      <path d="M10 180l62-88q8-11 16 0l62 88z" fill="url(#g-hill)"/>
+    </g>
+  </svg>
+  <h1>Photo<b>Frame</b></h1>
+  <p>{version}</p>
+</div>
+<div id="night" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

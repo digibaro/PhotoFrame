@@ -1,0 +1,864 @@
+import { texts, weatherKind } from "./texts.js";
+
+const $ = (s) => document.querySelector(s);
+const all = (s) => [...document.querySelectorAll(s)];
+const layers = all(".photo");
+const panels = all(".panel");
+let front = 0, current = 0, group = "", paused = false, busy = false, again = false;
+let timer, hideTimer, seconds = 30, view = "photos", state = null;
+let t = texts.nl;
+const name = (s) => t.names[s] ?? s;
+
+// Choices go to the server one after the other, in the order of the touches. An answer
+// from before the latest choice is marked by its number, so that it cannot undo it.
+let posts = 0, underway = 0, line = Promise.resolve();
+const ask = async (path, method) => {
+  const r = await fetch(path, { method, headers: { "X-Frame-App": "1" } });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+};
+const api = async (path, method = "GET") => {
+  if (method === "GET") {
+    const asked = underway ? -1 : posts;
+    return { ...await ask(path, method), asked };
+  }
+  const asked = ++posts;
+  underway++;
+  const answer = line.then(() => ask(path, method)).finally(() => underway--);
+  line = answer.catch(() => {});
+  return { ...await answer, asked };
+};
+const post = (what, ...values) => api(`/api/${what}?${values.map((v) => "set=" + encodeURIComponent(v)).join("&")}`, "POST");
+const duration = (s) => (s < 60 ? `${s} s` : `${s / 60} ${t.min}`);
+const problem = (g) => (g.on && g.status !== "ok" && g.status !== "starting" ? name(g.status) : "");
+const label = (g) => (g.kind === "internet" ? name(g.label) : g.label);
+
+// Buttons are reused, so an update never replaces one while it is being touched.
+function fill(box, items) {
+  while (box.children.length > items.length) box.lastChild.remove();
+  items.forEach((item, i) => {
+    let b = box.children[i];
+    if (!b) {
+      b = document.createElement("button");
+      b.append(document.createElement("span"), document.createElement("small"));
+      box.append(b);
+    }
+    b.dataset[item.key] = item.value;
+    b.classList.toggle("on", !!item.on);
+    b.children[0].textContent = item.label;
+    b.children[1].textContent = item.note ?? "";
+  });
+}
+const choice = (key, value, text, on) => ({ key, value, label: text, on, note: on ? t.chosen : "" });
+
+function setLanguage(language) {
+  if (document.documentElement.lang === language && t === texts[language] && $("#remove").textContent) return;
+  t = texts[language];
+  document.documentElement.lang = language;
+  for (const e of all("[data-t]")) e.textContent = t[e.dataset.t];
+  $("#caption").textContent = caption(info);
+  drawTime();
+  drawWeather();
+  drawNews();
+}
+
+const PICKS = {
+  seconds: { title: "delayTitle", items: (s) => s.delays.map((d) => [d, duration(d)]) },
+  order: { title: "orderTitle", items: (s) => Object.entries(s.orders).map(([id, text]) => [id, name(text)]) },
+  fit: { title: "fitTitle", items: () => Object.entries(t.fits) },
+  transition: { title: "transitionTitle", items: () => Object.entries(t.transitions) },
+  store: { title: "storeTitle", items: (s) => s.stores.map((n) => [n, n ? String(n) : t.none]) },
+};
+let picking = "seconds", from = "controls", removing = false;
+
+function drawPick(s) {
+  const p = PICKS[picking];
+  $("#pick-title").textContent = t[p.title];
+  fill($("#choices"), p.items(s).map(([id, text]) => choice("choose", id, text, String(id) === String(s[picking]))));
+  const busyDates = s.groups.find((g) => g.on && g.progress)?.progress;
+  $("#pick-note").textContent = picking === "store" ? t.stored(s.stored)
+    : picking === "order" && s.order === "date" && busyDates ? t.datesBusy(busyDates) : "";
+  $("#restart-order").hidden = picking !== "order" || s.order === "shuffle";
+}
+const hhmm = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+
+function showState({ asked = posts, ...s }) {
+  if (asked < posts && state) return;
+  const before = state;
+  state = s;
+  setLanguage(s.language);
+  seconds = s.seconds;
+  $("#seconds").textContent = duration(seconds);
+  $("#pause").textContent = paused ? t.play : t.pause;
+  $("#pause").classList.toggle("on", paused);
+  $("#place").textContent = s.place;
+  drawPick(s);
+  $("#order-name").textContent = $("#v-order").textContent = name(s.orders[s.order]);
+  $("#v-fit").textContent = t.fits[s.fit];
+  $("#v-transition").textContent = t.transitions[s.transition];
+  $("#v-store").textContent = s.store ? `${s.stored} / ${s.store}` : t.none;
+  const sunny = s.sun === "on";
+  const evening = `${Math.min(s.evening, s.brightness)}%`;
+  const dimmed = { off: sunny ? evening : `${s.brightness}%`, dim: `${s.dim_level}%`, dark: t.screenOff };
+  const night = s.night === "dim" ? dimmed.dim : t.nights.dark.toLowerCase();
+  $("#v-screen").textContent = sunny
+    ? `${t.day} ${s.brightness}% · ${t.eveningShort} ${evening}` + (s.night === "off" ? "" : `\n${t.night} ${night} · ${hhmm(s.night_from)}–${hhmm(s.night_to)}`)
+    : s.night === "off" ? `${s.brightness}% · ${t.always}`
+    : `${t.day} ${s.brightness}% · ${t.night} ${night}\n${t.night} ${hhmm(s.night_from)}–${hhmm(s.night_to)}`;
+  $("#v-sun").textContent = sunny ? `${t.on} · ${t.eveningShort.toLowerCase()} ${evening}` : t.off;
+  $("#v-status").textContent = t.statusNote;
+  fill($("#suns"), [["off", t.off], ["on", t.on]].map(([id, text]) => ({ key: "sun", value: id, label: text, on: id === s.sun })));
+  $("#evening").style.visibility = sunny ? "" : "hidden";
+  $("#n-evening").textContent = evening;
+  const around = (n) => [hhmm((n + 1410) % 1440), hhmm((n + 30) % 1440)];
+  $("#sun-note").textContent = !sunny ? t.sunOff : !s.sun_times ? t.sunNever
+    : t.sunNote(s.place, ...s.sun_times.map(hhmm), ...around(s.sun_times[1]), ...around(s.sun_times[0]));
+  $("#n-dim_level").textContent = dimmed.dim;
+  for (const e of $("#dimming").children) e.style.visibility = s.night === "dim" ? "" : "hidden";
+  $("#n-brightness").textContent = `${s.brightness}%`;
+  $("#n-night_from").textContent = hhmm(s.night_from);
+  $("#n-night_to").textContent = hhmm(s.night_to);
+  fill($("#nights"), Object.entries(t.nights).map(([id, text]) => ({ key: "night", value: id, label: text, note: dimmed[id], on: id === s.night })));
+  $("#times").style.visibility = s.night === "off" ? "hidden" : "";
+  fill($("#towns"), s.places.map((p) => ({ key: "place", value: p, label: p, on: p === s.place })));
+  const chosen = s.groups.some((g) => g.chosen);
+  if (!chosen) removing = false;
+  $("#remove").hidden = !chosen;
+  $("#remove").classList.toggle("on", removing);
+  drawNight(before);
+  if (before && before.fit !== s.fit && current) layers[front].src = `/picture?id=${current}&fit=${s.fit}`;
+  for (const kind of ["internet", "samba"]) {
+    fill($("#" + kind), s.groups.filter((g) => g.kind === kind).map((g) => ({
+      key: "toggle", value: g.id, label: label(g), on: g.on && !removing,
+      note: removing && g.chosen ? t.removing : problem(g) || (g.on ? t.on : t.off) })));
+  }
+  $("#nothing").hidden = $("#samba").children.length > 0;
+  if (view !== s.view) changeView(s.view);
+  const photos = view === "photos";
+  const over = s.overlay === "on";
+  $("#overlay").hidden = !over || !photos;
+  $("#over").hidden = !photos;
+  $("#over").classList.toggle("on", over);
+  $("#over small").textContent = over ? t.on : t.off;
+  $("#caption").hidden = !s.captions;
+  $("#captions").hidden = !photos;
+  $("#captions").classList.toggle("on", s.captions);
+  $("#captions small").textContent = s.captions ? t.on : t.off;
+  $("#photo-buttons").hidden = !photos;
+  $("#view").textContent = photos ? t.clock : t.showPhotos;
+}
+
+/* ---- photos ---- */
+
+function plan(wait = seconds) {
+  clearTimeout(timer);
+  if (!paused && view === "photos" && state?.dark !== "dark") timer = setTimeout(() => go("next"), wait * 1000);
+}
+
+async function go(direction) {
+  if (busy) { again = direction; return; }
+  busy = true;
+  let wait;
+  try {
+    const s = await api(`/api/${direction}?id=${current}`);
+    showState(s);
+    if (s.picture) {
+      const back = layers[1 - front];
+      stopMotion(back);
+      back.fetchPriority = "high";
+      back.src = `/picture?id=${s.picture.id}&fit=${s.fit}`;
+      await back.decode();
+      change(layers[front], back, direction === "previous");
+      front = 1 - front;
+      current = s.picture.id;
+      group = s.picture.group;
+      info = s.picture.info;
+      $("#caption").textContent = caption(info);
+      $("#message").textContent = "";
+    } else if (direction === "next") {
+      wait = 2; // the first pictures are still being fetched
+      const on = s.groups.filter((g) => g.on);
+      const stuck = on.every(problem);
+      const old = !on.some((g) => g.id === group);
+      if (stuck && old) { // the chosen group has nothing: say so instead of keeping an old picture
+        for (const l of layers) l.classList.remove("on");
+        $("#caption").textContent = "";
+      }
+      if (!current || (stuck && old)) {
+        $("#message").textContent = on.filter(problem).map((g) => `${label(g)}: ${problem(g)}`).join(" · ") || t.looking;
+      }
+    }
+  } catch {
+    wait = 3;
+  }
+  busy = false;
+  if (again) { const wish = again; again = false; return go(wish); }
+  plan(wait);
+}
+
+// Only transform and opacity are animated: those are cheap on a Raspberry Pi.
+const stopMotion = (e) => e.getAnimations().forEach((a) => a.cancel());
+
+function change(old, next, backwards) {
+  const how = state.transition;
+  const had = old.classList.contains("on");
+  next.classList.add("on", "top");
+  old.classList.remove("top");
+  const finish = () => {
+    if (next.classList.contains("top")) { old.classList.remove("on"); stopMotion(old); }
+  };
+  if (how === "zoom") {
+    next.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }],
+      { duration: Math.min(seconds + 2, 40) * 1000, fill: "forwards", easing: "linear" });
+  }
+  if (how === "none" || !had) return finish();
+  const time = { duration: 1200, easing: "ease-in-out" };
+  if (how === "slide") {
+    const side = backwards ? -100 : 100;
+    old.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-side}%)` }], { ...time, fill: "forwards" });
+    next.animate([{ transform: `translateX(${side}%)` }, { transform: "translateX(0)" }], time).onfinish = finish;
+  } else next.animate([{ opacity: 0 }, { opacity: 1 }], time).onfinish = finish;
+}
+
+let info = null;
+function caption(i) {
+  if (!i) return "";
+  const parts = [i.caption, i.text];
+  if (i.taken) {
+    const [y, m, d] = i.taken.split("-").map(Number);
+    parts.push(new Date(y, m - 1, d).toLocaleDateString(t.locale, { day: "numeric", month: "long", year: "numeric" }));
+  }
+  if (i.town) {
+    const home = i.country === "NL" && t === texts.nl;
+    const land = home ? "" : new Intl.DisplayNames([t.locale], { type: "region" }).of(i.country);
+    parts.push(land ? `${i.town}, ${land}` : i.town);
+  }
+  parts.push(i.folder, i.offline ? t.offline : "");
+  return parts.filter(Boolean).join(" · ");
+}
+
+/* ---- zooming in on a photo ---- */
+
+const zoom = { size: 1, x: 0, y: 0, width: 0, height: 0, resume: false, timer: 0, woke: 0 };
+
+function drawZoom() {
+  const image = $("#zoomed");
+  for (const [way, side, screen] of [["x", "width", innerWidth], ["y", "height", innerHeight]]) {
+    const room = Math.max(0, (zoom[side] * zoom.size - screen) / 2); // never past the edge of the photo
+    zoom[way] = Math.min(room, Math.max(-room, zoom[way]));
+  }
+  image.style.transform = `translate(-50%, -50%) translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.size})`;
+  $("[data-zoom=out]").disabled = zoom.size <= 1;
+  $("[data-zoom=in]").disabled = zoom.size >= 8;
+}
+
+function zoomBy(factor) {
+  const size = Math.min(8, Math.max(1, zoom.size * factor));
+  zoom.x *= size / zoom.size;
+  zoom.y *= size / zoom.size;
+  zoom.size = size;
+  drawZoom();
+}
+
+function stayZoomed() { // photos go on by themselves when nobody touches the screen any more
+  clearTimeout(zoom.timer);
+  zoom.timer = setTimeout(endZoom, 180000);
+  if (Date.now() - zoom.woke > 30000) { // dragging also keeps the screen awake at night
+    zoom.woke = Date.now();
+    post("wake", 1).catch(() => {});
+  }
+}
+
+async function startZoom() {
+  const id = current;
+  if (!id || !$("#zoom").hidden) return;
+  const image = $("#zoomed");
+  const wanted = () => zoom.id === id && !$("#zoom").hidden;
+  zoom.id = id;
+  zoom.resume = !paused;
+  paused = true;
+  clearTimeout(timer);
+  // Open at once, so that the next touch already belongs to the zoomed photo.
+  Object.assign(zoom, { size: 1, x: 0, y: 0, width: 0, height: 0 });
+  open("");
+  $("#zoom").hidden = false;
+  $("#zoom-note").textContent = t.zoomLoading;
+  stayZoomed();
+  image.style.visibility = "hidden";
+  image.fetchPriority = "high";
+  image.src = `/whole?id=${id}`;
+  try { await image.decode(); } catch { if (wanted()) endZoom(); return; }
+  if (!wanted()) return;
+  const fit = Math.min(innerWidth / image.naturalWidth, innerHeight / image.naturalHeight);
+  Object.assign(zoom, { width: image.naturalWidth * fit, height: image.naturalHeight * fit });
+  image.style.width = `${zoom.width}px`;
+  image.style.height = `${zoom.height}px`;
+  image.style.visibility = "";
+  zoomBy(2 / zoom.size);
+  const sharp = new Image();
+  sharp.src = `/sharp?id=${id}`;
+  let text = "";
+  try {
+    await sharp.decode();
+    if (wanted()) image.replaceWith(sized(sharp));
+  } catch { text = t.zoomOnly; }
+  if (!wanted()) return;
+  $("#zoom-note").textContent = text;
+  if (text) setTimeout(() => { if (wanted()) $("#zoom-note").textContent = ""; }, 4000);
+}
+
+function sized(sharp) { // takes the place of the first picture, so it need not load twice
+  sharp.id = "zoomed";
+  sharp.draggable = false;
+  sharp.style.width = `${zoom.width}px`;
+  sharp.style.height = `${zoom.height}px`;
+  sharp.style.transform = $("#zoomed").style.transform;
+  return sharp;
+}
+
+function endZoom() {
+  if ($("#zoom").hidden) return;
+  $("#zoom").hidden = true;
+  $("#zoomed").removeAttribute("src");
+  clearTimeout(zoom.timer);
+  paused = !zoom.resume;
+  plan();
+}
+
+/* ---- status ---- */
+
+function drawStatus(r) {
+  const s = state, f = t.facts;
+  const gb = (n) => Math.round(n / 1e9);
+  const on = s.groups.filter((g) => g.on);
+  const wrong = on.filter(problem);
+  const list = !r ? [["", t.checking, null]] : [
+    [f.version, $("#splash p").textContent, null],
+    ...r.servers.map((x) => [`${f.server} ${x.name}`, x.ok ? t.reachable : t.unreachable, x.ok]),
+    [f.internet, r.internet ? t.reachable : t.unreachable, r.internet],
+    [f.groups, wrong.length ? `${label(wrong[0])}: ${problem(wrong[0])}` : t.groupsOn(on.length), !wrong.length],
+    [f.address, r.address || t.noNetwork, r.address ? null : false],
+    [f.temperature, r.temperature === null ? t.unknown : `${Math.round(r.temperature)} °C${r.temperature >= 80 ? ` · ${t.warm}` : ""}`,
+      r.temperature === null ? null : r.temperature < 80],
+    [f.power, r.power_ok === null ? t.unknown : r.power_ok ? t.good : t.weak, r.power_ok],
+    [f.disk, t.diskFree(gb(r.disk_free), gb(r.disk_total)), r.disk_free > 2e9],
+    [f.memory, `${r.memory_free}%`, r.memory_free >= 10],
+    [f.clock, s.clock_ok ? t.checked : t.unchecked, s.clock_ok],
+    [f.stored, s.store ? `${s.stored} / ${s.store}` : t.none, null],
+    [f.running, new Date(Date.now() - r.running * 1000).toLocaleString(t.locale,
+      { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), null],
+  ];
+  $("#facts").replaceChildren(...list.slice(0, 14).map(([title, value, good]) => {
+    const row = document.createElement("div");
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = title;
+    dd.textContent = value;
+    if (good !== null) dd.className = good ? "good" : "bad";
+    row.append(dt, dd);
+    return row;
+  }));
+}
+
+async function getStatus() {
+  const r = await api("/api/status");
+  if (view === "status") drawStatus(r);
+}
+
+/* ---- night ---- */
+
+function drawNight(before) {
+  const dark = state.dark;
+  const layer = $("#night");
+  layer.hidden = !dark;
+  layer.classList.toggle("dark", dark === "dark");
+  layer.classList.toggle("shade", dark === "dim" && !state.backlight);
+  if (dark && !before?.dark) { endZoom(); open(""); }
+  if (before?.dark === "dark" && !dark && view === "photos") plan(1);
+  if (dark === "dark") clearTimeout(timer);
+}
+
+/* ---- clock and weather ---- */
+
+let weather = null, weatherTimer;
+const icon = (id) => {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.append(document.createElementNS(ns, "use"));
+  svg.firstChild.setAttribute("href", "#i-" + id);
+  return svg;
+};
+const degrees = (n) => (typeof n === "number" ? `${Math.round(n)}°` : "–");
+const clockTime = (d) => d.toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit", hour12: false });
+const setText = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+
+function drawTime() {
+  const now = new Date();
+  setText("#time", clockTime(now));
+  setText("#over-time", clockTime(now));
+  setText("#over-date", state && !state.clock_ok ? t.clockUnsure
+    : now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long" }));
+  setText("#date", now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+}
+
+function drawWeather() {
+  const w = weather?.data;
+  $("#clock-note").textContent = weather && !weather.clock_ok ? t.clockUnsure : "";
+  $(".current").hidden = !w;
+  $("#days").replaceChildren();
+  const note = $("#weather-note");
+  note.classList.toggle("old", !!weather && (weather.failed || weather.age > 7200));
+  if (!w) {
+    note.textContent = weather?.failed ? t.weatherFailed : t.weatherWait;
+    return;
+  }
+  note.textContent = `${t.updated} ${clockTime(new Date(Date.now() - weather.age * 1000))} · Open-Meteo.com`;
+  const [text, day, night] = weatherKind(w.now.code);
+  $("#now-icon use").setAttribute("href", "#i-" + (w.now.day ? day : night));
+  $("#now-temp").textContent = degrees(w.now.temp);
+  $("#now-text").textContent = t.weather[text];
+  $("#now-more").textContent = `${t.feels} ${degrees(w.now.feels)} · ${t.wind} ${Math.round(w.now.wind)} km/${t === texts.nl ? "u" : "h"}`;
+  w.days.forEach((d, i) => {
+    const card = document.createElement("div");
+    card.className = "day";
+    const line = (tag, cls, value) => {
+      const e = document.createElement(tag);
+      e.className = cls;
+      e.textContent = value;
+      return e;
+    };
+    const [y, m, dd] = d.date.split("-").map(Number);
+    const title = i === 0 ? t.today : new Date(y, m - 1, dd).toLocaleDateString(t.locale, { weekday: "short", day: "numeric" });
+    const temps = document.createElement("div");
+    temps.append(line("b", "", degrees(d.max)), " ", line("span", "low-temp", degrees(d.min)));
+    card.append(line("div", "", title), icon(weatherKind(d.code)[1]), temps,
+      line("div", "rain", typeof d.rain === "number" ? `☂ ${d.rain}%` : ""));
+    $("#days").append(card);
+  });
+}
+
+async function getWeather() {
+  clearTimeout(weatherTimer);
+  if (view !== "clock") return;
+  try {
+    weather = await api("/api/weather");
+    if (weather.place !== state?.place) weather = null;
+  } catch { /* keep what is shown */ }
+  drawWeather();
+  clearTimeout(weatherTimer);
+  weatherTimer = setTimeout(getWeather, weather?.data || weather?.failed ? 60000 : 2000);
+}
+
+/* ---- news ---- */
+
+let news = null, newsTimer, newsShown = "";
+const newsTime = (n) => {
+  if (!n) return "";
+  const d = new Date(n * 1000);
+  const day = d.toDateString() === new Date().toDateString() ? ""
+    : d.toLocaleDateString(t.locale, { weekday: "short", day: "numeric", month: "short" }) + " ";
+  return day + clockTime(d);
+};
+
+// Two at a time and only while the news is shown: the browser has just six lines to
+// PhotoFrame, and touches need them too.
+let waiting = [], loaders = 0;
+function loadPictures() {
+  while (loaders < 2 && waiting.length && view === "news") {
+    loaders++;
+    const [image, address] = waiting.shift();
+    image.src = address;
+    image.decode().catch(() => {}).then(() => { loaders--; loadPictures(); });
+  }
+}
+
+function drawNews() {
+  const list = news?.items ?? [];
+  const old = !!news && (news.failed || news.age > 7200);
+  $("#news-note").textContent = news?.age == null ? "" : `${t.newsAt} ${clockTime(new Date(Date.now() - news.age * 1000))} · ${news.feeds.join(", ")}`;
+  $("#news-note").classList.toggle("old", old);
+  const now = JSON.stringify([t.locale, new Date().toDateString(), list, list.length ? 0 : [news?.failed, news?.feeds.length]]);
+  if (now === newsShown) return; // keep what is there while somebody reads or scrolls
+  newsShown = now;
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.textContent = news && !news.feeds.length ? t.newsNone : news?.failed ? t.newsFailed : t.newsWait;
+    return $("#headlines").replaceChildren(p);
+  }
+  waiting = [];
+  $("#headlines").replaceChildren(...list.map((n, i) => {
+    const b = document.createElement("button"), text = document.createElement("span");
+    const title = document.createElement("b"), note = document.createElement("small");
+    b.dataset.news = i;
+    title.textContent = n.title;
+    note.textContent = [newsTime(n.time), news.feeds.length > 1 ? n.source : ""].filter(Boolean).join(" · ");
+    text.append(title, note);
+    if (n.picture) {
+      const image = document.createElement("img");
+      image.alt = "";
+      waiting.push([image, `/news-picture?id=${n.picture}`]);
+      b.append(image);
+    }
+    b.append(text);
+    return b;
+  }));
+  loadPictures();
+}
+
+function showStory(i) {
+  const n = news?.items[i];
+  if (!n) return;
+  $("#story-title").textContent = n.title;
+  $("#story-note").textContent = [n.source, newsTime(n.time), n.credit].filter(Boolean).join(" · ");
+  $("#story-text").textContent = n.text;
+  $("#story-picture").hidden = !n.picture;
+  if (n.picture) $("#story-picture").src = `/news-picture?id=${n.picture}`;
+  $("#article").hidden = false;
+}
+
+async function getNews() {
+  clearTimeout(newsTimer);
+  if (view !== "news") return;
+  try { if ($("#article").hidden) news = await api("/api/news"); } catch { /* keep what is shown */ }
+  drawNews();
+  clearTimeout(newsTimer);
+  newsTimer = setTimeout(getNews, news?.age != null || news?.failed || !news?.feeds.length ? 60000 : 1000);
+}
+
+/* ---- folder explorer ---- */
+
+const PER_PAGE = 6;
+let place = { path: "", folders: [], photos: 0, shares: [], problem: "" }, page = 0, loading = false, asked = 0, deep = true;
+let marked = []; // folders selected with a long press; they stay selected while browsing
+
+function drawExplorer() {
+  const parts = place.path.split("/").filter(Boolean);
+  const shareList = !place.path;
+  const list = shareList ? place.shares : place.folders;
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  page = Math.min(Math.max(page, 0), pages - 1);
+  $("#where").textContent = shareList ? t.choosePart : (parts.length > 3 ? "… › " : "") + parts.slice(-3).join(" › ");
+  $("#count").textContent = loading || shareList || place.problem ? "" : t.count(place.photos, place.folders.length);
+  $("#hint").textContent = marked.length ? t.marked(marked.length, state.most) : t.hold;
+  const box = $("#folders");
+  if (box.querySelector("p")) box.replaceChildren();
+  const text = loading ? t.reading : place.problem ? name(place.problem) : shareList && !list.length ? t.nothing : "";
+  if (text) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    box.replaceChildren(p);
+  } else {
+    fill(box, list.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((f) => {
+      const value = shareList ? f : `${place.path}/${f}`;
+      return choice("folder", value, f, marked.includes(value));
+    }));
+  }
+  $("#deep").classList.toggle("on", deep);
+  $("#deep small").textContent = deep ? t.on : t.off;
+  $("#page").textContent = pages > 1 && !text ? `${page + 1}/${pages}` : "";
+  $("#page-back").disabled = !!text || page === 0;
+  $("#page-on").disabled = !!text || page >= pages - 1;
+  $("#up").disabled = shareList || (parts.length <= 2 && place.shares.length < 2);
+  $("#show-folder").textContent = marked.length ? t.showMarked(marked.length) : t.showFolder;
+  $("#show-folder").disabled = !marked.length && (loading || shareList || !!place.problem);
+}
+
+function mark(path) {
+  if (marked.includes(path)) marked = marked.filter((p) => p !== path);
+  else if (marked.length < state.most) marked.push(path);
+  drawExplorer();
+}
+
+async function browse(path) {
+  const mine = ++asked;
+  loading = true;
+  if (path) place = { ...place, path, folders: [], photos: 0, problem: "" };
+  page = 0;
+  drawExplorer();
+  let r;
+  try { r = await api(`/api/browse?path=${encodeURIComponent(path)}`); }
+  catch { r = { ...place, problem: t.failed }; }
+  if (mine !== asked) return; // another folder was opened meanwhile
+  loading = false;
+  place = r;
+  drawExplorer();
+}
+
+function up() {
+  const parts = place.path.split("/").filter(Boolean);
+  if (parts.length > 2) return browse("//" + parts.slice(0, -1).join("/"));
+  asked++;
+  loading = false;
+  place = { ...place, path: "", folders: [], problem: "" };
+  drawExplorer();
+}
+
+/* ---- buttons ---- */
+
+let sure = "", sureTimer;
+function askSure(action) { // the first tap asks, the second one within 5 seconds does it
+  sure = action;
+  clearTimeout(sureTimer);
+  if (action) sureTimer = setTimeout(() => askSure(""), 5000);
+  for (const b of all("[data-power]")) {
+    b.classList.toggle("sure", b.dataset.power === action);
+    b.querySelector("small").textContent = b.dataset.power === action ? t.again : "";
+  }
+  $("#power-note").textContent = action === "close" ? t.closeNote : "";
+}
+
+function open(id) {
+  if (id !== "pictures") removing = false;
+  if (id !== "power") askSure("");
+  for (const p of panels) p.hidden = p.id !== id;
+  clearTimeout(hideTimer);
+  if (id) hideTimer = setTimeout(() => open(""), id === "controls" ? 15000 : id === "explorer" ? 90000 : 30000);
+}
+
+async function setView(value, side = 0) {
+  open("");
+  slide = side;
+  if (state) showState({ ...state, view: value }); // at once; the server hears it afterwards
+  slide = 0;
+  showState(await post("view", value));
+  if (view === "photos") { if (current) plan(); else go("next"); }
+}
+
+// Swiping goes along this row; the finger pulls in the screen next to it.
+const VIEWS = ["news", "clock", "photos", "status"];
+let slide = 0;
+
+function swipe(right) {
+  const next = VIEWS[VIEWS.indexOf(view) + (right ? -1 : 1)];
+  if (next) setView(next, right ? 1 : -1).catch(() => {});
+}
+
+function changeView(next) {
+  const box = (id) => (id === "photos" ? null : $("#" + id)); // the photos are always there, behind
+  const old = box(view), fresh = box(next), side = slide;
+  view = next;
+  for (const id of VIEWS) if (box(id)) { stopMotion(box(id)); box(id).hidden = box(id) !== fresh && !(side && box(id) === old); }
+  const time = { duration: 280, easing: "ease-out" };
+  if (side) {
+    fresh?.animate([{ transform: `translateX(${-side * 100}%)` }, { transform: "none" }], time);
+    if (old) old.animate([{ transform: "none" }, { transform: `translateX(${side * 100}%)` }], { ...time, fill: "forwards" })
+      .onfinish = () => { if (box(view) !== old) old.hidden = true; stopMotion(old); };
+  }
+  $("#dots").hidden = next === "photos";
+  [...$("#dots").children].forEach((dot, i) => dot.classList.toggle("on", VIEWS[i] === next));
+  $("#article").hidden = true;
+  if (next === "clock") { drawTime(); getWeather(); }
+  if (next === "news") { $("#headlines").scrollTop = 0; loadPictures(); getNews(); }
+  else $("#story-picture").removeAttribute("src");
+  if (next === "status") { drawStatus(null); getStatus().catch(() => {}); }
+}
+
+async function press(b) {
+  const d = b.dataset;
+  if (d.pick) {
+    picking = d.pick;
+    from = panels.find((p) => !p.hidden)?.id ?? "controls";
+    open("pick");
+    showState(await api("/api/state"));
+  } else if (d.choose !== undefined) {
+    showState(await post(picking, d.choose));
+    if (picking === "seconds") plan();
+  } else if (d.step) {
+    const limits = { brightness: [10, 100], evening: [10, state.brightness], dim_level: [2, 50] }[d.step];
+    let n = state[d.step] + Number(d.by);
+    if (d.step === "evening") n = Math.min(state.evening, state.brightness) + Number(d.by);
+    if (limits) n = Math.min(limits[1], Math.max(limits[0], n));
+    else n = (n + 1440) % 1440; // the clock goes round
+    showState({ ...state, [d.step]: n }); // at once, so that quick taps all count
+    await post(d.step, n);
+  } else if (d.sun) {
+    showState(await post("sun", d.sun));
+  } else if (d.zoom) {
+    if (d.zoom === "done") endZoom();
+    else zoomBy(d.zoom === "in" ? 1.5 : 1 / 1.5);
+  } else if (d.night) {
+    showState(await post("night", d.night));
+  } else if (d.open) {
+    open(d.open);
+    $("#power-note").textContent = "";
+    showState(await api("/api/state"));
+  } else if (d.toggle && removing) {
+    if (!state.groups.find((g) => g.id === d.toggle)?.chosen) return;
+    const s = await post("remove", d.toggle);
+    showState(s);
+    if (view === "photos" && !s.groups.find((g) => g.id === group)?.on) go("next");
+  } else if (d.toggle) {
+    const s = await post("toggle", d.toggle);
+    showState(s);
+    if (view === "photos" && !s.groups.find((g) => g.id === group)?.on) go("next");
+  } else if (d.place) {
+    weather = null;
+    showState(await post("place", d.place));
+    drawWeather();
+    getWeather();
+    open("");
+  } else if (d.folder) {
+    await browse(d.folder);
+  } else if (d.power) {
+    if (sure !== d.power) return askSure(d.power);
+    askSure("");
+    if (d.power === "close") {
+      $("#power-note").textContent = t.closing;
+      return api("/api/exit", "POST");
+    }
+    $("#power-note").textContent = d.power === "reboot" ? t.restarting : t.stopping;
+    const r = await post("power", d.power).catch(() => ({ error: true }));
+    if (r.error) $("#power-note").textContent = t.refused;
+  } else if (b.id === "choose-folder") {
+    open("explorer");
+    deep = true;
+    marked = [];
+    await browse("");
+  } else if (b.id === "up") up();
+  else if (b.id === "page-back" || b.id === "page-on") {
+    page += b.id === "page-on" ? 1 : -1;
+    drawExplorer();
+  } else if (b.id === "show-folder") {
+    paused = false;
+    showState(await post(deep ? "folder" : "flat", ...(marked.length ? marked : [place.path])));
+    open("");
+    go("next");
+  } else if (d.news) showStory(Number(d.news));
+  else if (b.id === "story-done") $("#article").hidden = true;
+  else if (b.id === "to-status") await setView("status");
+  else if (b.id === "zoom-in") startZoom();
+  else if (b.id === "view") await setView(view === "photos" ? "clock" : "photos");
+  else if (b.id === "language") showState(await post("language", state.language === "nl" ? "en" : "nl"));
+  else if (b.id === "over") showState(await post("overlay", state.overlay === "on" ? "off" : "on"));
+  else if (b.id === "captions") showState(await post("captions", state.captions ? "off" : "on"));
+  else if (b.id === "deep") { deep = !deep; drawExplorer(); }
+  else if (b.id === "remove") { removing = !removing; showState(state); }
+  else if (b.id === "pick-done") { open(from); showState(await api("/api/state")); }
+  else if (b.id === "restart-order") {
+    showState(await post("restart", 1));
+    open("");
+    setTimeout(() => go("next"), 1500);
+  } else if (b.id === "places-done") open("");
+  else if (b.id === "pause") {
+    paused = !paused;
+    showState(state);
+    plan();
+  }
+  else go(b.id);
+}
+
+// The touch screen behaves like a mouse, so dragging a list has to be done here.
+// A tap is judged here as well, because a finger is not exact: it may move a little,
+// slip off the edge of a button, or land just beside it.
+let pressed = null, drag = null, dragged = false, hold = null, moving = null, swiping = null;
+const letGo = () => { clearTimeout(hold?.timer); hold = null; };
+document.addEventListener("pointerdown", (e) => {
+  dragged = false;
+  letGo();
+  pressed = { button: buttonAt(e), x: e.clientX, y: e.clientY };
+  if (!$("#zoom").hidden) {
+    stayZoomed();
+    if (!pressed.button) moving = { x: e.clientX - zoom.x, y: e.clientY - zoom.y };
+    return;
+  }
+  const free = panels.every((p) => p.hidden) && $("#splash").hidden && !state?.dark;
+  swiping = free ? { x: e.clientX, y: e.clientY } : null;
+  const folder = pressed.button;
+  if (folder?.dataset.folder) {
+    const path = folder.dataset.folder;
+    hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+      hold = null;
+      if (folder.dataset.folder !== path || !folder.isConnected) return;
+      dragged = true; // letting go must not open the folder as well
+      open("explorer");
+      mark(path);
+    }, 600) };
+  }
+  const box = e.pointerType === "mouse" && e.target.closest(".scroll");
+  drag = box && box.scrollHeight > box.clientHeight ? { box, y: e.clientY, top: box.scrollTop } : null;
+});
+document.addEventListener("pointermove", (e) => {
+  if (moving) {
+    zoom.x = e.clientX - moving.x;
+    zoom.y = e.clientY - moving.y;
+    return drawZoom();
+  }
+  if (swiping) {
+    const x = e.clientX - swiping.x, y = e.clientY - swiping.y;
+    if (Math.abs(x) > 70 && Math.abs(x) > 1.8 * Math.abs(y)) {
+      swiping = drag = null;
+      dragged = true; // letting go is not a tap
+      swipe(x > 0);
+      return;
+    }
+  }
+  if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 25) letGo();
+  if (!drag) return;
+  if (Math.abs(e.clientY - drag.y) > 22) dragged = true; // 4 mm; less is still a tap
+  if (dragged) drag.box.scrollTop = drag.top + drag.y - e.clientY;
+});
+const endTouch = () => { drag = moving = swiping = pressed = null; letGo(); };
+document.addEventListener("pointercancel", endTouch);
+document.addEventListener("pointerup", (e) => {
+  const p = pressed;
+  endTouch();
+  if (!p || dragged) return;
+  const far = Math.hypot(e.clientX - p.x, e.clientY - p.y) > 45; // 8 mm: changed their mind
+  if (far && (!p.button || buttonAt(e) !== p.button)) return;
+  tap(p.button);
+});
+
+function buttonAt(e) {
+  const hit = e.target.closest?.("button");
+  if (hit) return hit.disabled ? null : hit;
+  let best = null, nearest = 14; // pixels, 2.5 mm
+  const screen = panels.find((p) => !p.hidden) ?? (!$("#zoom").hidden ? $("#zoom") : !$("#article").hidden ? $("#article") : $("#" + view));
+  for (const b of screen?.querySelectorAll("button:not(:disabled)") ?? []) {
+    const r = b.getBoundingClientRect();
+    if (!r.width || getComputedStyle(b).visibility === "hidden") continue;
+    const away = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom));
+    if (away < nearest) [best, nearest] = [b, away];
+  }
+  return best;
+}
+
+document.addEventListener("dragstart", (e) => e.preventDefault()); // else a swipe would pick up the photo
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+function tap(b) {
+  if (!$("#splash").hidden) return;
+  if (state?.dark) { // the first touch at night only wakes the screen
+    post("wake", 1).then(showState).catch(() => {});
+    return;
+  }
+  const shown = panels.find((p) => !p.hidden);
+  if (b) {
+    if (shown) open(shown.id);
+    b.classList.add("pressed"); // shows that the touch was felt, also when the answer takes a moment
+    setTimeout(() => b.classList.remove("pressed"), 250);
+    press(b).catch(() => {});
+  } else if (!$("#zoom").hidden) return;
+  else if (!shown) open("controls");
+  else if (shown.id === "controls") open("");
+}
+
+// The start page: 5 seconds from the moment it is really on the screen.
+function endSplash() {
+  const splash = $("#splash");
+  if (splash.hidden) return;
+  splash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600 }).onfinish = () => { splash.hidden = true; };
+  if (current) plan(); // the first photo gets its full time
+}
+let splashTimer = setTimeout(endSplash, 9000); // in case the page is never drawn
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  clearTimeout(splashTimer);
+  splashTimer = setTimeout(endSplash, 5000);
+}));
+
+setLanguage("nl");
+$("#message").textContent = t.looking;
+go("next");
+setInterval(drawTime, 1000);
+// Tell PhotoFrame that the page is alive; without this it restarts the browser.
+setInterval(() => {
+  api("/api/state").then(showState).then(() => view === "status" && getStatus()).catch(() => {});
+}, 10000);

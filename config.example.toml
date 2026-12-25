@@ -1,0 +1,47 @@
+# Copy to config.toml and edit. The Samba password goes in .env, not here.
+seconds_per_picture = 30 # until you choose another delay on the screen
+captions = true          # until you use the Caption button; small text with title, maker and licence
+width = 800
+height = 480
+port = 8080              # only reachable from this Pi
+
+[samba]                  # read only: the frame never changes files
+port = 445
+rescan_minutes = 60
+
+[samba.folders]          # each line is a button: name = "//server/share/folder"
+# Family = "//server/photos/Family"
+# Holiday = "//server/photos/Holiday"
+
+[weather.places]         # your own towns for the weather, next to the built-in ones
+# "My village" = [52.12, 5.34]   # latitude, longitude; two decimals is enough
+
+[news]                   # swipe right twice from the photos
+minutes = 15             # renew this often, only while the news is on the screen
+
+[news.feeds]             # name = "address of an RSS or Atom feed"; several are mixed, newest first
+"NU.nl" = "https://www.nu.nl/rss/Algemeen"
+
+[internet.groups]        # each line is a button: pages on commons.wikimedia.org
+# "/*" means the page and all pages below it; "Category:..." also works
+Landscape = ["Commons:Featured pictures/Places/Natural/*"]
+Nature = [
+  "Commons:Featured pictures/Plants/*",
+  "Commons:Featured pictures/Natural phenomena/*",
+  "Commons:Featured pictures/Other lifeforms",
+  "Category:Featured pictures of flowers",
+  "Category:Featured pictures of trees",
+]
+Animals = [
+  "Commons:Featured pictures/Animals/Birds/*",
+  "Commons:Featured pictures/Animals/Mammals/*",
+  "Commons:Featured pictures/Animals/In their habitats",
+  "Commons:Featured pictures/Animals/Fish",
+  "Commons:Featured pictures/Animals/Arthropods/Lepidoptera/*",
+]
+Art = [
+  "Commons:Featured pictures/Non-photographic media/Exteriors",
+  "Commons:Featured pictures/Non-photographic media/People",
+  "Commons:Featured pictures/Non-photographic media/Religion",
+  "Commons:Featured pictures/Objects/Sculptures",
+]

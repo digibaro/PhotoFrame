@@ -1,0 +1,610 @@
+import calendar
+import io
+import socket
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+from frame import weather
+from frame.__main__ import Folders, Pool
+from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
+from frame.memory import Bookmarks, Choices, Dates, Store
+from frame.news import News, parse, public
+from frame.screen import Screen
+from frame.status import reachable, status
+from frame.sun import daylight, sun_times
+from frame.sources import Samba, clean
+
+
+def picture(w, h, kind="JPEG", mode="RGB", exif=None):
+    b = io.BytesIO()
+    im = Image.new(mode, (w, h), "red")
+    im.save(b, kind, **({"exif": exif} if exif else {}))
+    return b.getvalue()
+
+
+class Tests(unittest.TestCase):
+    def test_sizes_and_formats(self):
+        for args in ((4000, 3000), (3000, 4000), (100, 50), (1, 1), (5000, 200),
+                     (900, 900, "PNG", "RGBA"), (900, 900, "GIF", "P"),
+                     (640, 480, "HEIF"), (640, 480, "WEBP")):
+            base, _ = prepare(picture(*args), 800, 480)
+            for fit in ("auto", "whole", "fill"):
+                with self.subTest(args, fit=fit):
+                    self.assertEqual(Image.open(io.BytesIO(show(base, 800, 480, fit))).size, (800, 480))
+
+    def test_fit(self):
+        base, _ = prepare(picture(900, 1600), 800, 480)
+        edge = lambda fit: Image.open(io.BytesIO(show(base, 800, 480, fit))).getpixel((20, 240))[0]
+        self.assertGreater(edge("fill"), 240)
+        self.assertLess(edge("whole"), 200)
+        self.assertLess(edge("auto"), 200)
+
+    def details(self):
+        exif = Image.Exif()
+        exif[274], exif[306], exif[270] = 6, "2024:05:06 10:00:00", "Opa en oma"
+        exif.get_ifd(0x8769)[0x9003] = "2019:07:04 12:13:14"
+        exif.get_ifd(0x8825).update({1: "S", 2: (33.0, 52.0, 12.0), 3: "E", 4: (151.0, 12.0, 0.0)})
+        return exif
+
+    def test_details(self):
+        base, d = prepare(picture(800, 480, exif=self.details()), 800, 480)
+        self.assertEqual(d, {"taken": "2019-07-04 12:13:14", "spot": [-33.87, 151.2], "text": "Opa en oma"})
+        im = Image.open(io.BytesIO(base))
+        self.assertLess(im.width, im.height)  # turned upright
+
+    def test_date_from_first_part(self):
+        data = picture(3000, 2000, exif=self.details())
+        self.assertEqual(header_date(data[:2000]), "2019-07-04 12:13:14")
+
+    def test_dates(self):
+        self.assertEqual(exif_date("0000:00:00 00:00:00"), "")
+        self.assertEqual(exif_date("2020:13:01 00:00:00"), "")
+        self.assertEqual(date_from_name("IMG-20190704-WA0001.jpg"), "2019-07-04")
+        self.assertEqual(date_from_name("2019-07-04 strand.jpg"), "2019-07-04")
+        self.assertEqual(date_from_name("P1020190704123.jpg"), "")
+
+    def test_camera_text_is_no_description(self):
+        im = Image.new("RGB", (5, 5))
+        for text, want in (("OLYMPUS DIGITAL CAMERA         ", ""), ("DSC_0012", ""), ("Zomer\0 1999", "Zomer 1999")):
+            self.assertEqual(description(im, {270: text}), want)
+
+    def test_broken(self):
+        with self.assertRaises(Exception):
+            prepare(b"not a picture", 800, 480)
+
+    def test_clean(self):
+        self.assertEqual(clean('<a href="x">Ann</a> &amp;  Bob'), "Ann & Bob")
+
+
+class Entry:
+    def __init__(self, name, folder):
+        self.name, self.folder = name, folder
+        self.smb_info = mock.Mock()
+        self.smb_info.last_write_time.timestamp.return_value = 1_000_000_000
+
+    def is_symlink(self):
+        return False
+
+    def is_dir(self):
+        return self.folder
+
+
+class Order(unittest.TestCase):
+    ROOT = "\\\\srv\\s"
+    SHARE = {"": ["b", "IMG_10.jpg", "img_2.jpg", "x.txt", "A", "é.jpg", "z.jpg"],
+             "\\b": ["2.jpg", "1.jpg"], "\\A": ["c", "k.jpg"], "\\A\\c": ["q.jpg"]}
+    SORTED = ["é", "img_2", "IMG_10", "z", "A\\k", "A\\c\\q", "b\\1", "b\\2"]
+    LISTED = ["IMG_10", "img_2", "é", "z", "b\\2", "b\\1", "A\\k", "A\\c\\q"]
+
+    def setUp(self):
+        self.addCleanup(Samba.set_order, "shuffle", [])
+        self.marks = Bookmarks(Path(tempfile.mkdtemp()) / "b.json")
+        self.s = Samba({"samba": {"port": 445}}, "x", "//srv/s", "u", "p")
+
+    def scandir(self, folder, port):
+        return [Entry(n, "." not in n) for n in self.SHARE[folder.removeprefix(self.ROOT)]]
+
+    def take(self, n):
+        return [self.s.choose().removeprefix(self.ROOT + "\\").removesuffix(".jpg") for _ in range(n)]
+
+    def scan(self):
+        with mock.patch("frame.sources.smbclient.scandir", self.scandir):
+            self.s.scan()
+
+    def test_orders(self):
+        self.scan()
+        Samba.set_order("alphabetical", [])
+        self.assertEqual(self.take(9), self.SORTED + self.SORTED[:1])
+        Samba.set_order("share", [])
+        self.assertEqual(self.take(9), self.LISTED + self.LISTED[:1])
+        Samba.set_order("shuffle", [])
+        self.assertEqual(sorted(self.take(8)), sorted(self.SORTED))
+
+    def test_continues_after_rescan(self):
+        Samba.set_order("alphabetical", [])
+        self.scan()
+        self.take(3)
+        with mock.patch.dict(self.SHARE, {"": ["a.jpg", "IMG_10.jpg", "z.jpg"]}):
+            self.scan()
+        self.assertEqual(self.take(1), ["z"])
+
+    def test_first_scan_is_never_out_of_order(self):
+        for order, want in (("alphabetical", self.SORTED), ("share", self.LISTED)):
+            Samba.set_order(order, [])
+            self.setUp()
+            seen = []
+
+            def scandir(folder, port):
+                self.s.scanning = True
+                while p := self.s.choose():  # shows faster than the scan reads
+                    seen.append(p)
+                return self.scandir(folder, port)
+
+            with mock.patch("frame.sources.smbclient.scandir", scandir):
+                self.s.scan()
+            seen += [self.s.choose() for _ in range(len(want) - len(seen))]
+            self.assertEqual([p.removeprefix(self.ROOT + "\\").removesuffix(".jpg") for p in seen], want)
+
+
+class Resume(Order):
+    """After a restart the show goes on where it was."""
+    test_orders = test_continues_after_rescan = test_first_scan_is_never_out_of_order = None
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(Samba, "bookmarks", self.marks)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def mark(self, order, name):
+        Samba.set_order(order, [])
+        self.marks.set("samba:x", order, f"{self.ROOT}\\{name}.jpg")
+
+    def test_after_complete_scan(self):
+        self.mark("alphabetical", "IMG_10")
+        self.scan()
+        self.assertEqual(self.take(2), ["z", "A\\k"])
+
+    def test_before_scan_has_found_it(self):
+        self.mark("alphabetical", "b\\1")
+        with mock.patch("frame.sources.smbclient.scandir", self.scandir):
+            self.assertEqual(self.take(1), ["b\\2"])  # from its own folder, without any scan
+            self.assertIsNone(self.s.choose())
+        self.scan()
+        self.assertEqual(self.take(2), self.SORTED[:2])
+
+    def test_file_is_gone(self):
+        self.mark("alphabetical", "IMG_5")
+        self.scan()
+        self.assertEqual(self.take(1), ["IMG_10"])
+
+    def test_each_order_has_its_own_place(self):
+        self.scan()
+        self.mark("share", "z")
+        self.mark("alphabetical", "z")
+        self.assertEqual(self.take(1), ["A\\k"])
+        Samba.set_order("share", [])
+        self.assertEqual(self.take(1), ["b\\2"])
+
+    def test_saved(self):
+        self.marks.set("g", "share", "p")
+        self.marks.save(now=True)
+        self.assertEqual(Bookmarks(self.marks.path).get("g", "share"), "p")
+
+
+class ByDate(Order):
+    test_orders = test_continues_after_rescan = test_first_scan_is_never_out_of_order = None
+
+    def test_order_and_index(self):
+        dates = Dates(Path(tempfile.mkdtemp()) / "d.db")
+        taken = {"z": "1999-01-01 00:00:00", "b\\1": "1950-05-05 00:00:00", "é": "2030-01-01 00:00:00"}
+        read = []
+
+        def read_date(path):
+            name = path.removeprefix(self.ROOT + "\\").removesuffix(".jpg")
+            read.append(name)
+            return taken.get(name, "")
+
+        with mock.patch.object(Samba, "dates", dates):
+            Samba.set_order("date", [])
+            self.assertIsNone(self.s.choose())  # nothing before the scan is complete
+            self.scan()
+            self.s.read_date = read_date
+            self.s.read_dates()
+            want = ["b\\1", "z", "IMG_10", "img_2"]
+            got = self.take(8)
+            self.assertEqual((got[:2], got[-1], len(read)), (want[:2], "é", 8))
+            read.clear()
+            again = Samba({"samba": {"port": 445}}, "x", "//srv/s", "u", "p")
+            again.read_date, self.s = read_date, again
+            self.scan()
+            self.assertEqual(self.take(8), got)
+            again.read_dates()
+            self.assertEqual(read, [])  # remembered on disk
+
+    def test_without_subfolders(self):
+        Samba.set_order("alphabetical", [])
+        self.s.deep = False
+        self.scan()
+        self.assertEqual(self.take(5), self.SORTED[:4] + self.SORTED[:1])
+
+
+class NewsFeeds(unittest.TestCase):
+    RSS = b"""<?xml version="1.0"?><rss xmlns:m="http://search.yahoo.com/mrss/"><channel><title>Site</title>
+      <item><title>Een &lt;b&gt;kop&lt;/b&gt;</title><description>Tekst &amp;amp; meer</description>
+        <pubDate>Fri, 25 Dec 2026 10:00:00 +0100</pubDate><enclosure type="image/jpeg" url="https://x.nl/a.jpg"/></item>
+      <item><title></title></item>
+      <item><title>Geluid</title><enclosure type="audio/mpeg" url="https://x.nl/a.mp3"/><pubDate>nonsense</pubDate></item>
+      </channel></rss>"""
+    ATOM = b"""<feed xmlns="http://www.w3.org/2005/Atom"><title>S</title><entry><title>Atoom</title>
+      <summary>Kort</summary><updated>2026-12-25T09:30:00Z</updated></entry></feed>"""
+
+    def test_parse(self):
+        a, b = parse(self.RSS, "S")
+        self.assertEqual((a["title"], a["text"], a["time"], a["url"]),
+                         ("Een kop", "Tekst & meer", 1798189200, "https://x.nl/a.jpg"))
+        self.assertEqual((b["title"], b["time"], b["picture"]), ("Geluid", 0, ""))
+        self.assertEqual([(i["title"], i["text"], i["time"]) for i in parse(self.ATOM, "S")], [("Atoom", "Kort", 1798191000)])
+        with self.assertRaises(Exception):
+            parse(b"<html>no feed", "S")
+
+    def test_mixed_and_one_feed_away(self):
+        n = News({"feeds": {"A": "https://a", "B": "https://b"}})
+        answers = {"https://a": self.RSS, "https://b": self.ATOM}
+        with mock.patch("frame.news.download", side_effect=lambda url, most: answers[url]):
+            n.load()
+            self.assertEqual([i["title"] for i in n.items()], ["Atoom", "Een kop", "Geluid"])
+            del answers["https://b"]
+            n.load()
+            n.next_try = float("inf")
+            got = n.get()
+        self.assertEqual((len(got["items"]), got["failed"]), (3, True))  # keeps the old headlines
+        self.assertNotIn("url", got["items"][0])
+
+    def test_only_pictures_of_headlines(self):
+        n = News({"feeds": {"A": "https://a"}})
+        n.found = {"A": parse(self.RSS, "A")}
+        id_ = n.items()[0]["picture"]
+        with mock.patch("frame.news.download", return_value=picture(900, 600)) as get:
+            self.assertEqual(Image.open(io.BytesIO(n.picture(id_))).size, (512, 341))
+            n.picture(id_)
+            get.assert_called_once()
+            self.assertEqual([n.picture(x) for x in ("", "abc")], [None, None])
+        n.pictures.clear()
+        with mock.patch("frame.news.download", return_value=b"<html>"):
+            self.assertIsNone(n.picture(id_))
+
+    def test_no_addresses_at_home(self):
+        for url in ("http://127.0.0.1/", "http://192.168.1.1/x", "http://[::1]/", "file:///etc/passwd", "ftp://x/", "x"):
+            with self.assertRaises(ValueError, msg=url):
+                public(url)
+        public("https://8.8.8.8/")
+
+    def test_no_feeds(self):
+        self.assertEqual(News({}).get()["items"], [])
+
+
+class Reading(unittest.TestCase):
+    def setUp(self):
+        self.s = Samba({"samba": {"port": 445}}, "x", "//srv/s", "u", "p")
+
+    def test_in_parts_and_few_at_once(self):
+        now, most, lock, asked = 0, 0, threading.Lock(), []
+
+        class File(io.BytesIO):
+            def __enter__(f):
+                nonlocal now, most
+                with lock:
+                    now += 1
+                    most = max(most, now)
+                time.sleep(0.02)
+                return f
+
+            def __exit__(f, *_):
+                nonlocal now
+                with lock:
+                    now -= 1
+
+            def read(f, n):
+                asked.append(n)
+                return super().read(n)
+
+        got = []
+        with mock.patch("frame.sources.smbclient.open_file", side_effect=lambda *a, **k: File(b"ab" * 1_250_000)):
+            threads = [threading.Thread(target=lambda: got.append(self.s.read("p"))) for _ in range(8)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual((len(got), set(got)), (8, {b"ab" * 1_250_000}))
+        self.assertLessEqual(most, 2)
+        self.assertLessEqual(max(asked), 1_000_000)
+
+    def test_busy_moment_keeps_the_connection(self):
+        with mock.patch("frame.sources.smbclient.reset_connection_cache") as reset:
+            self.s.problem(OSError("Request requires 1 credits but only 0 credits are available"))
+            reset.assert_not_called()
+            self.s.problem(OSError("connection lost"))
+            reset.assert_called_once()
+
+
+class Offline(unittest.TestCase):
+    def pic(self, n, group="g"):
+        return {"base": b"x" * n, "info": {"folder": str(n)}, "key": str(n), "group": group, "turn": 0, "order": ""}
+
+    def store(self, limit):
+        return Store(Path(tempfile.mkdtemp()) / "s.db", limit)
+
+    def test_limit_and_slow_replacing(self):
+        s = self.store(3)
+        for n in range(1, 8):
+            s.add(self.pic(n))
+        s.add(self.pic(1))
+        self.assertEqual(s.count(), 3)
+        kept = {s.pick(["g"])["info"]["folder"] for _ in range(60)}
+        self.assertEqual(kept, {"2", "3", "4"})  # one replaced; the next only after a pause
+        s.drop("g")
+        self.assertIsNone(s.pick(["g"]))
+        s.set_limit(0)
+        s.add(self.pic(1))
+        self.assertEqual(s.count(), 0)
+
+    def test_deleted_photos_leave_the_file(self):
+        s = self.store(100)
+        inside = lambda: any(b"SECRETPHOTO" in f.read_bytes() for f in s_dir.iterdir())
+        s_dir = Path(s.db.execute("PRAGMA database_list").fetchone()[2]).parent
+        for remove in (lambda: s.drop("g"), lambda: s.set_limit(0)):
+            for n in range(1, 30):
+                s.add({**self.pic(n), "base": b"SECRETPHOTO" * 5000})
+            self.assertTrue(inside())
+            remove()
+            self.assertFalse(inside())
+
+    def test_used_when_share_is_away(self):
+        import queue
+        src = mock.Mock(id="g", on=True, status="not reachable", ready=queue.Queue(), turn=0)
+        s = self.store(10)
+        s.add(self.pic(1))
+        s.add(self.pic(2, "other"))
+        p = Pool([src], s)
+        for _ in range(4):
+            got = p.next(p.last)
+            self.assertEqual((got["group"], got["info"]["offline"]), ("g", True))
+        src.status = "ok"
+        p.hungry = None
+        self.assertIsNone(p.next(p.last))  # only slow: wait a little
+        src.ready.put(self.pic(5))
+        self.assertNotIn("offline", p.next(p.last)["info"])
+
+
+class Sun(unittest.TestCase):
+    def test_known_times(self):  # in UTC, from published tables; within 4 minutes
+        for spot, day, rise, down in (([52.08, 4.31], (2026, 6, 21), 3 * 60 + 22, 20 * 60 + 7),
+                                      ([52.08, 4.31], (2026, 12, 21), 7 * 60 + 48, 15 * 60 + 32),
+                                      ([51.48, 0.0], (2026, 3, 20), 6 * 60 + 4, 18 * 60 + 14)):
+            times = sun_times(spot, calendar.timegm((*day, 12, 0, 0)))
+            for t, want in zip(times, (rise, down)):
+                got = time.gmtime(t)
+                self.assertEqual(got[:3], day)
+                self.assertAlmostEqual(got.tm_hour * 60 + got.tm_min, want, delta=4)
+
+    def test_no_sunset(self):
+        june, december = (calendar.timegm((2026, m, 21, 12, 0, 0)) for m in (6, 12))
+        self.assertIsNone(sun_times([78.2, 15.6], june))
+        self.assertEqual([daylight([78.2, 15.6], t) for t in (june, december)], [1, 0])
+
+
+class Zoom(unittest.TestCase):
+    def test_sharp(self):
+        source = mock.Mock(id="g")
+        source.original.return_value = picture(4000, 3000)
+        p = Pool([source])
+        p.add({"group": "g", "key": "k"})
+        p.add({"group": "g"})  # kept on the Pi
+        p.add({"group": "g", "key": "gone"})
+        for _ in range(2):
+            self.assertEqual(Image.open(io.BytesIO(p.sharp(1))).size, (3200, 2400))
+        source.original.assert_called_once_with("k")
+        source.original.side_effect = OSError
+        self.assertEqual([p.sharp(n) for n in (2, 3, 99)], [None, None, None])
+
+    def test_upright(self):
+        exif = Image.Exif()
+        exif[274] = 6
+        im = Image.open(io.BytesIO(enlarge(picture(1000, 500, exif=exif))))
+        self.assertEqual(im.size, (500, 1000))
+
+
+class Status(unittest.TestCase):
+    def test_reachable(self):
+        with socket.create_server(("127.0.0.1", 0)) as s, socket.create_server(("127.0.0.1", 0)) as closed:
+            free = closed.getsockname()
+            closed.close()
+            self.assertEqual(reachable([s.getsockname(), free]), [True, False])
+
+    def test_slow_one_is_not_waited_for(self):
+        with mock.patch("socket.create_connection", side_effect=lambda *a, **k: time.sleep(2) or mock.Mock()):
+            start = time.monotonic()
+            self.assertEqual(reachable([("a", 1), ("b", 1)], wait=0.2), [False, False])
+            self.assertLess(time.monotonic() - start, 1)
+
+    def test_all(self):
+        with mock.patch("frame.status.reachable", return_value=[True, False]):
+            s = status([("srv", 445), ("srv", 445)], ".", time.monotonic() - 60)
+        self.assertEqual((s["servers"], s["internet"], s["running"]), ([{"name": "srv", "ok": True}], False, 60))
+
+
+class Night(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "x").mkdir()
+        (self.root / "x/brightness").write_text("255")
+        (self.root / "x/max_brightness").write_text("255")
+        self.c = Choices(self.root / "s.json")
+        self.s = Screen(self.c, self.root)
+        patch = mock.patch("frame.screen.CLOCK_SET", self.root)  # exists
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def light(self):
+        return int((self.root / "x/brightness").read_text())
+
+    def test_hours(self):
+        at = lambda h, m=0: self.s.night(time.struct_time((2026, 1, 1, h, m, 0, 0, 1, 0)))
+        self.assertFalse(at(23))
+        self.c.night = "dark"
+        self.assertEqual([at(22, 59), at(23), at(3), at(6, 59), at(7)], [False, True, True, True, False])
+        self.c.night_from, self.c.night_to = 60, 300
+        self.assertEqual([at(0), at(1), at(5)], [False, True, False])
+
+    def test_dark_only_after_page_knows_and_touch_wakes(self):
+        self.c.night = "dark"
+        with mock.patch.object(Screen, "night", return_value=True):
+            self.s.awake_until = -1
+            self.s.tick()
+            self.assertEqual(self.light(), 255)
+            self.assertEqual(self.s.report(), "dark")
+            self.s.tick()
+            self.assertEqual(self.light(), 0)
+            self.s.touched()
+            self.assertEqual(self.s.report(), "")
+            self.s.tick()
+            self.assertEqual(self.light(), 255)
+
+    def test_brightness(self):
+        self.c.brightness = 40
+        self.s.tick()
+        self.assertEqual(self.light(), 102)
+
+    def test_night_brightness(self):
+        self.c.night, self.c.dim_level = "dim", 20
+        self.s.preview(20)
+        self.s.tick()
+        self.assertEqual(self.light(), 51)  # an example, also by day
+        self.s.example_until = 0
+        with mock.patch.object(Screen, "night", return_value=False):
+            self.s.tick()
+        self.assertEqual(self.light(), 255)
+        with mock.patch.object(Screen, "night", return_value=True):
+            self.s.awake_until = -1
+            self.s.report()
+            self.s.tick()
+        self.assertEqual(self.light(), 51)
+        self.c.save()
+        self.assertEqual(Choices(self.c.path).dim_level, 20)
+        self.assertFalse(Choices.allowed("dim_level", 0))
+
+    def test_follows_the_sun(self):
+        at = lambda h, m=0: time.mktime((2026, 12, 25, h, m, 0, 0, 0, -1))
+        self.assertEqual(self.s.daytime(at(20)), 100)
+        self.c.sun = "on"
+        self.assertEqual(self.s.daytime(at(20)), 100)  # no town known
+        self.s.spot = lambda: [52.08, 4.31]
+        rise, down = sun_times([52.08, 4.31], at(20))
+        self.assertEqual([self.s.daytime(t) for t in (at(0, 1), at(12), at(20), at(23, 59), down, rise)],
+                         [40, 100, 40, 40, 70, 70])
+        levels = [self.s.daytime(down + n) for n in range(-2000, 2000, 10)]
+        self.assertEqual(levels, sorted(levels, reverse=True))
+        self.assertLessEqual(max(a - b for a, b in zip(levels, levels[1:])), 1)
+        self.c.brightness = 20
+        self.assertEqual(self.s.daytime(at(20)), 20)  # never brighter in the evening
+
+    def test_time_not_sure_yet(self):
+        self.c.night, self.c.night_from, self.c.night_to = "dark", 0, 1410
+        with mock.patch("frame.screen.CLOCK_SET", self.root / "no"), mock.patch("time.monotonic", return_value=50):
+            self.assertFalse(self.s.night())
+
+
+class Chosen(unittest.TestCase):
+    CFG = {"width": 8, "height": 8, "samba": {"port": 445, "rescan_minutes": 60,
+           "folders": {"A": "//srv/pics/a", "B": "//SRV/pics/b", "C": "//srv/other"}}}
+
+    def setUp(self):
+        self.file = Path(tempfile.mkdtemp()) / "state.json"
+        self.choices = Choices(self.file, 30)
+        self.pool = Pool([])
+        self.f = Folders(self.CFG, {}, self.pool, self.choices)
+
+    def test_only_configured_shares(self):
+        self.assertEqual(self.f.shares, ["//srv/pics", "//srv/other"])
+        self.assertEqual(self.f.valid("//srv/pics/x/- y é/"), "//srv/pics/x/- y é")
+        for bad in ("", "//srv", "//srv/secret/x", "//evil/pics", "//srv/pics/../secret", "//srv/pics/.",
+                    "//srv/pics/a\\..\\b", "//srv/pics/a\0b", "//srv/pics/a:b", "//srv/pics/" + "a" * 1000):
+            self.assertEqual(self.f.valid(bad), "", bad)
+
+    def test_several_at_once(self):
+        with mock.patch("frame.sources.Samba.start"):
+            for n in range(7):
+                self.f.choose(f"//srv/pics/{n}")
+            self.f.choose("//srv/pics/a", "//srv/pics/0", "//srv/pics/a", "//srv/other/b", deep=False)
+        self.assertEqual([(s.label, s.on, s.deep) for s in self.pool.sources],
+                         [(str(n), False, True) for n in range(2, 7)]
+                         + [("a", True, False), ("0", True, False), ("b", True, False)])
+        self.assertEqual(len(Choices(self.file).folders), 8)
+
+    def test_choose_remove_and_is_saved(self):
+        with mock.patch("frame.sources.Samba.start"):
+            self.f.choose("//srv/pics/one")
+            first = self.pool.sources[0]
+            self.f.choose("//srv/pics/two", deep=False)
+            self.assertEqual([(s.label, s.on, s.deep) for s in self.pool.sources], [("one", False, True), ("two", True, False)])
+            self.f.choose("//srv/pics/one", deep=False)
+            self.assertTrue(first.gone)
+            self.assertEqual([(s.label, s.on) for s in self.pool.sources], [("two", False), ("one", True)])
+            self.assertTrue(self.f.remove("chosen://srv/pics/one"))
+            self.assertFalse(self.f.remove("samba:A"))
+            self.assertEqual([(s.label, s.on) for s in self.pool.sources], [("two", True)])
+            for n in range(12):
+                self.f.choose(f"//srv/pics/{n}")
+        self.assertEqual(len(self.pool.sources), 8)
+        self.assertEqual([f["path"][-2:] for f in Choices(self.file).folders][-1], "11")
+
+    def test_old_state_file(self):
+        self.file.write_text('{"seconds": 15, "off": ["samba:Family"], "order": "alphabetical", "folder": "//srv/pics/x",'
+                             '"captions": "off", "brightness": 7, "fit": "bad"}')
+        c = Choices(self.file, 30)
+        self.assertEqual((c.folders, c.captions, c.brightness, c.fit),
+                         ([{"path": "//srv/pics/x", "deep": True}], "off", 100, "auto"))
+        self.assertEqual((c.language, c.view, c.seconds, c.order, c.overlay), ("nl", "photos", 15, "alphabetical", "off"))
+
+
+class Forecast(unittest.TestCase):
+    RAW = {"current": {"temperature_2m": 1.5, "apparent_temperature": -1, "weather_code": 3, "is_day": 0,
+                       "wind_speed_10m": 9}, "daily": {"time": ["2026-01-01"], "weather_code": [71],
+           "temperature_2m_max": [2], "temperature_2m_min": [-3], "precipitation_probability_max": [None]}}
+
+    def wait(self, w, place):
+        for _ in range(100):
+            r = w.get(place)
+            if r["data"] or r["failed"]:
+                return r
+            time.sleep(0.01)
+
+    def test_keeps_old_data_when_offline(self):
+        w = weather.Weather(weather.places({"Dorp": [52.1, 5.3]}))
+        with mock.patch.object(w, "fetch", return_value=weather.simplify(self.RAW)) as fetch:
+            self.assertEqual(self.wait(w, "Dorp")["data"]["days"][0]["min"], -3)
+            w.get("Dorp")
+            self.assertEqual(fetch.call_count, 1)  # still fresh
+        w.next_try = 0
+        with mock.patch.object(w, "fetch", side_effect=OSError("offline")):
+            w.get("Dorp")
+            time.sleep(0.05)
+            r = w.get("Dorp")
+        self.assertTrue(r["failed"] and r["data"])
+        with mock.patch.object(w, "fetch", side_effect=OSError("offline")):
+            self.assertIsNone(self.wait(w, "Utrecht")["data"])  # never another town's weather
+
+    def test_own_places_first(self):
+        p = list(weather.places({"Dorp": [52.1, 5.3]}))
+        self.assertEqual((p[0], len(p)), ("Dorp", 16))
+
+
+if __name__ == "__main__":
+    unittest.main()
