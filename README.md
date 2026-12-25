@@ -10,6 +10,10 @@ space, the stars, the earth from a satellite, art, comics and the state of the P
 |---|---|
 | ![Clock and weather](docs/images/weather.png) | ![Space](docs/images/space.png) |
 
+| Stars | Earth |
+|---|---|
+| ![Stars](docs/images/stars.png) | ![Earth](docs/images/earth.png) |
+
 | Comics | Art |
 |---|---|
 | ![Comics](docs/images/comics.png) | ![Art](docs/images/art.png) |
@@ -59,7 +63,7 @@ tools/add_icon.sh                       # optional: icon on the desktop and in t
 - Place names: [GeoNames.org](https://www.geonames.org), CC BY 4.0
 - Space: [ESA/Hubble](https://esahubble.org), [ESA/Webb](https://esawebb.org) and [ESO](https://www.eso.org), CC BY 4.0;
   launches from [The Space Devs](https://thespacedevs.com), the orbit of the ISS from [CelesTrak](https://celestrak.org)
-- Earth: Meteosat, © [EUMETSAT](https://www.eumetsat.int); check their terms before showing the pictures in public
+- Earth: Meteosat, © [EUMETSAT](https://www.eumetsat.int), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by its [data policy](https://www.eumetsat.int/legal-framework/data-policy)
 - Stars and constellations: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, [BSD licence](frame/stars.LICENSE)
 - Art: [Rijksmuseum](https://www.rijksmuseum.nl) and [The Met](https://www.metmuseum.org), works in the public domain;
   quotes from [Wikiquote](https://en.wikiquote.org), CC BY-SA 4.0
@@ -70,5 +74,6 @@ In the screenshots:
 
 - "Grand canyon march 2013" by Tomascastelazo, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 - "Bringing hidden stars to light", ESA/Webb, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- The earth on 25 December 2026: contains modified EUMETSAT Meteosat data 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - "Landing Rockets" by Randall Munroe, [xkcd.com](https://xkcd.com), [CC BY-NC 2.5](https://creativecommons.org/licenses/by-nc/2.5/)
 - "Portret van een vrouw, waarschijnlijk Maria Trip" by Rembrandt van Rijn, 1639, Rijksmuseum, public domain
