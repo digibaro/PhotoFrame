@@ -176,3 +176,31 @@ button.on, button.main { border-color: #fff; background: #1f5fa8; }
 .foot { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #c3ccd6; }
 .foot button { min-height: 62px; min-width: 170px; padding: 0 16px; }
 .old { color: #ffb74d; }
+
+#sky { background: #060a14; }
+#sky > canvas { position: absolute; left: 4px; top: 0; }
+.side { position: absolute; left: 500px; right: 12px; top: 10px; bottom: 24px; display: flex; flex-direction: column; }
+.side h2 { margin: 0; font-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sky-time { font-size: 17px; color: #9cc4ff; }
+.moon { display: flex; align-items: center; gap: 14px; margin: 14px 0 10px; }
+.moon canvas { flex: none; }
+.moon b, .moon span { display: block; font-size: 19px; }
+.moon span { font-size: 15px; color: #c3ccd6; }
+#planets { margin: 0; }
+#planets div { display: flex; align-items: center; gap: 10px; height: 50px; border-top: 1px solid #26303f; font-size: 17px; }
+#planets i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+#planets dt { flex: 0 0 88px; font-weight: 600; }
+#planets dd { margin: 0; font-size: 15px; color: #c3ccd6; }
+#planets .up dd { color: #fff; }
+#earth { background: #000; }
+#earth > canvas { position: absolute; inset: 0; }
+#earth-time { position: absolute; left: 16px; bottom: 26px; font: 700 34px sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #000, 0 0 10px #000; }
+#earth-area { position: absolute; right: 16px; bottom: 26px; padding: 0 18px; min-width: 150px; background: rgb(28 31 36 / .85); font-size: 19px; }
+#notice { position: fixed; z-index: 4; left: 50%; top: 14px; transform: translateX(-50%); max-width: 620px; min-height: 68px; padding: 6px 26px;
+  border-color: #fff; background: #1f5fa8; white-space: nowrap; }
+#family-note { font-size: 18px; line-height: 1.45; white-space: pre-line; color: #c3ccd6; }
+.person { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #333; }
+.person div { flex: 1; min-width: 0; }
+.person b, .person small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person small { font-size: 15px; color: #c3ccd6; }
+.person button { flex: 0 0 150px; min-height: 62px; font-size: 18px; }

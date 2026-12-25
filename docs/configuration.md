@@ -8,10 +8,11 @@ Restart PhotoFrame after changing them.
 ```sh
 FRAME_SMB_USER=
 FRAME_SMB_PASSWORD=
+FRAME_TELEGRAM_TOKEN=
 ```
 
 User and password for the shares. Leave both empty for a guest share. An account that can only read is enough.
-Keep the file private: `chmod 600 .env`.
+The token is for [photos from family](telegram.md); leave it empty to do without. Keep the file private: `chmod 600 .env`.
 
 ## config.toml
 
@@ -31,7 +32,7 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 ### Order of the screens
 
 ```toml
-screens = ["clock", "photos", "space", "comics", "art", "news", "status"]
+screens = ["clock", "photos", "space", "sky", "earth", "comics", "art", "news", "status"]
 ```
 
 From left to right. Move the names to change the order, or leave one out. This line must be above the first `[...]`.
@@ -90,6 +91,13 @@ RSS or Atom feeds with pictures.
 "xkcd" = "https://xkcd.com/rss.xml"
 ```
 
+### Photos from family
+
+```toml
+[telegram]
+most = 500    # photos to keep on the Pi; the oldest makes room
+```
+
 ### Internet pictures
 
 Each line is a button with pages on commons.wikimedia.org. `/*` means the page and all pages below it, and `Category:...`
@@ -105,11 +113,13 @@ Flowers = ["Category:Featured pictures of flowers"]
 
 | To | What |
 |---|---|
+| EUMETSAT | Requests for satellite pictures, always the same area; day and night, about 10 MB a day. Not when you leave `earth` out |
+| Telegram | Requests for new messages and answers to the senders, only when a token is set |
 | Wikimedia Commons | Requests for pictures, when an internet group is on |
 | Open-Meteo.com | The coordinates of the chosen town, while the weather is shown |
 | The news feeds | Requests for headlines and pictures, while the news is shown |
 | The space and comic feeds, The Space Devs, CelesTrak, Rijksmuseum, The Met, Wikiquote | Requests for pictures and texts, while such a screen is shown and every half hour in advance, so that it opens quickly. Not for screens you leave out |
 
-The passes of the ISS are calculated on the Pi: your town is not sent for that.
+The passes of the ISS and the stars are calculated on the Pi: your town is not sent for that.
 
 Your photos, their positions and your server names are never sent.

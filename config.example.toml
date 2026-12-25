@@ -6,7 +6,7 @@ height = 480
 port = 8080              # only reachable from this Pi
 
 # The screens from left to right; leave out what you do not want. It starts with the photos.
-screens = ["clock", "photos", "space", "comics", "art", "news", "status"]
+screens = ["clock", "photos", "space", "sky", "earth", "comics", "art", "news", "status"]
 
 [change_minutes]         # when the next one comes by itself; 0 = never, only with the buttons
 space = 2
@@ -24,7 +24,7 @@ rescan_minutes = 60
 [weather.places]         # your own towns for the weather, next to the built-in ones
 # "My village" = [52.12, 5.34]   # latitude, longitude; two decimals is enough
 
-[news]                   # swipe right twice from the photos
+[news]                   # headlines on the news screen
 minutes = 15             # renew this often, only while the news is on the screen
 
 [news.feeds]             # name = "address of an RSS or Atom feed"; several are mixed, newest first
@@ -62,3 +62,6 @@ Art = [
   "Commons:Featured pictures/Non-photographic media/Religion",
   "Commons:Featured pictures/Objects/Sculptures",
 ]
+
+[telegram]               # photos sent by family; the token of the bot goes in .env
+most = 500               # photos to keep on the Pi; the oldest makes room

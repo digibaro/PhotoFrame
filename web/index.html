@@ -71,6 +71,24 @@
   </div>
 </div>
 
+<div id="sky" class="view wide" hidden>
+  <canvas width="480" height="480"></canvas>
+  <p class="wait"></p>
+  <div class="side">
+    <h2 id="sky-place"></h2><p id="sky-time"></p>
+    <div class="moon"><canvas width="76" height="76"></canvas><div><b id="moon-name"></b><span id="moon-way"></span><span id="moon-full"></span></div></div>
+    <dl id="planets"></dl>
+  </div>
+</div>
+
+<div id="earth" class="view wide" hidden>
+  <canvas width="800" height="480"></canvas>
+  <p class="wait"></p>
+  <p class="credit"></p>
+  <p id="earth-time"></p>
+  <button id="earth-area" class="low"></button>
+</div>
+
 <div id="art" class="view wide" hidden>
   <img alt="">
   <p class="wait"></p>
@@ -84,6 +102,7 @@
 </div>
 
 <div id="dots" hidden></div>
+<button id="notice" hidden></button>
 
 <div id="controls" class="panel" hidden>
   <div class="row">
@@ -153,6 +172,7 @@
     <button data-pick="store"><span data-t="store"></span><small id="v-store"></small></button>
     <button data-open="sun"><span data-t="sun"></span><small id="v-sun"></small></button>
     <button id="to-status"><span data-t="status"></span><small id="v-status"></small></button>
+    <button data-open="family"><span data-t="family"></span><small id="v-family"></small></button>
     <button id="language"><span data-t="language"></span><small data-t="languageName"></small></button>
   </div>
   <button data-open="controls" class="low" data-t="done"></button>
@@ -176,6 +196,13 @@
   <div class="line" id="evening"><b data-t="evening"></b>
     <button data-step="evening" data-by="-10">−</button><span class="value" id="n-evening"></span><button data-step="evening" data-by="10">+</button></div>
   <p id="sun-note"></p>
+  <button data-open="settings" class="low" data-t="done"></button>
+</div>
+
+<div id="family" class="panel solid" hidden>
+  <h2 data-t="family"></h2>
+  <p id="family-note"></p>
+  <div class="scroll" id="people"></div>
   <button data-open="settings" class="low" data-t="done"></button>
 </div>
 

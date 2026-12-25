@@ -15,14 +15,17 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import VERSION
+from .earth import Earth
 from .gallery import Galleries
 from .geo import Towns
 from .imaging import enlarge, show
 from .memory import DELAYS, NUMBERS, OPTIONS, STORES, Bookmarks, Choices, Dates, Store
 from .news import News
 from .screen import CLOCK_SET, Screen
+from .sky import Sky
 from .sources import ORDERS, Internet, Samba
 from .status import status
+from .telegram import Family
 from .weather import DEFAULT, Weather, places
 
 BASE = Path(__file__).resolve().parent.parent
@@ -87,6 +90,10 @@ class Pool:
 
     def next(self, after):
         with self.lock:
+            for source in self.sources:  # just sent by family: before everything, also when somebody went back
+                if source.kind == "family" and (pic := source.first()):
+                    self.hungry = None
+                    return self.add(pic)
             for pic in self.shown:
                 if pic["id"] > after and self.active(pic["group"]):
                     return pic
@@ -113,7 +120,7 @@ class Pool:
 
     def keep(self, pic):
         try:
-            if self.store:
+            if self.store and not pic.get("local"):
                 self.store.add(pic)
         except Exception as exc:  # for example a full SD card: the show goes on
             logging.warning("store: %s", exc)
@@ -138,12 +145,18 @@ class Pool:
                     return None
             return self.detail[1]
 
+    def forget_family(self, family):
+        """Photos taken away are not repeated either."""
+        with self.lock:
+            for pic in [p for p in self.shown if p["group"] == family.id and not family.has(p["key"])]:
+                self.shown.remove(pic)
+
     def find(self, id_):
         with self.lock:
             return next((p for p in self.shown if p["id"] == id_), None)
 
 
-def make_handler(pool, cfg, choices, folders, weather, news, galleries, screen, on_exit):
+def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, sky, family, screen, on_exit):
     started = time.monotonic()
     hosts = {f"127.0.0.1:{cfg['port']}", f"localhost:{cfg['port']}"}
 
@@ -175,7 +188,7 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, screen, 
                     "place": choices.place, "places": list(weather.spots),
                     "clock_ok": CLOCK_SET.exists(), "dark": screen.report(), "backlight": bool(screen.device),
                     "most": folders.most, "level": screen.level, "sun_times": screen.sun(),
-                    "views": cfg["screens"], "change_seconds": cfg["change_seconds"],
+                    "family": family.report() if family else None, "views": cfg["screens"], "change_seconds": cfg["change_seconds"],
                     "groups": [{"id": s.id, "kind": s.kind, "label": s.label, "on": s.on, "status": s.status,
                                 "chosen": s.id.startswith("chosen:"), "deep": getattr(s, "deep", True),
                                 "progress": getattr(s, "progress", "")} for s in pool.sources]}
@@ -206,12 +219,19 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, screen, 
             if url.path == "/gallery-picture":
                 body = galleries.picture(parse_qs(url.query).get("id", [""])[0])
                 return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
+            if url.path == "/api/earth":
+                return self.reply({**earth.get(), "spot": weather.spots.get(choices.place)})
+            if url.path == "/api/sky":
+                return self.reply(sky.get(choices.place))
             if url.path == "/api/weather":
                 return self.reply({**weather.get(choices.place), "clock_ok": CLOCK_SET.exists()})
             try:
                 id_ = int(parse_qs(url.query).get("id", ["0"])[0])
             except ValueError:
                 return self.reply({"error": "bad id"}, code=400)
+            if url.path == "/earth-picture":
+                body = earth.picture(parse_qs(url.query).get("area", [""])[0], id_)
+                return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
             if url.path == "/picture":
                 pic = pool.find(id_)
                 if not pic:
@@ -278,6 +298,8 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, screen, 
                 choices.store = int(value)
                 choices.save()
                 pool.store.set_limit(choices.store)
+                return self.reply(self.state())
+            if what in ("allow", "deny") and family and (family.allow if what == "allow" else family.deny)(value):
                 return self.reply(self.state())
             if what == "wake":
                 return self.reply(self.state())
@@ -495,7 +517,14 @@ def main():
     sources += [Samba(cfg, name, path, env.get("FRAME_SMB_USER", ""), env.get("FRAME_SMB_PASSWORD", ""))
                 for name, path in cfg["samba"].get("folders", {}).items()]
     Samba.order = choices.order
+    family = None
+    if token := env.get("FRAME_TELEGRAM_TOKEN"):
+        family = Family(cfg, token, data / "family", lambda: choices.language,
+                        lambda: not any(s.on for s in pool.sources if s is not family))
+        sources.append(family)
     pool = Pool(sources, store, bookmarks)
+    if family:
+        family.dropped = lambda: pool.forget_family(family)
     folders = Folders(cfg, env, pool, choices)
     for f in choices.folders:
         if folders.valid(f["path"]):
@@ -511,15 +540,20 @@ def main():
         choices.place = next(iter(own), DEFAULT)
     stop, screen = threading.Event(), Screen(
         choices, args.backlight, lambda: weather.spots.get(choices.place))
+    earth = Earth()
     galleries = Galleries(cfg, lambda: choices.place, weather.spots)
     server = ThreadingHTTPServer(("127.0.0.1", cfg["port"]), make_handler(
-        pool, cfg, choices, folders, weather, News(cfg.get("news", {})), galleries, screen, stop.set))
+        pool, cfg, choices, folders, weather, News(cfg.get("news", {})), galleries, earth, Sky(weather.spots), family, screen, stop.set))
     server.daemon_threads = True
     for s in pool.sources:
         s.start()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     threading.Thread(target=galleries.prepare, daemon=True,
                      args=([n for n in galleries.names if n in cfg["screens"]], stop)).start()
+    if "earth" in cfg["screens"]:
+        threading.Thread(target=earth.run, args=(stop,), daemon=True).start()
+    if family:
+        threading.Thread(target=family.poll, args=(stop,), daemon=True).start()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     browser = None if args.no_browser else Browser(cfg["port"], pool)

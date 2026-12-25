@@ -14,6 +14,7 @@ from PIL import Image
 
 from frame import weather
 from frame.__main__ import Folders, Pool, load_config
+from frame.earth import FRAMES, STEP, Earth
 from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, orbit, read_quote
 from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
 from frame.iss import look, passes, satellite
@@ -21,8 +22,10 @@ from frame.memory import Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
 from frame.screen import Screen
 from frame.status import reachable, read_wifi, status
+from frame.sky import DATA, DARK, Spot, full_moon, moon, rises, sky_map
 from frame.sun import daylight, sun_times
 from frame.sources import Samba, clean
+from frame.telegram import Family, Refused
 
 
 def picture(w, h, kind="JPEG", mode="RGB", exif=None):
@@ -377,6 +380,157 @@ class Config(unittest.TestCase):
             path = Path(d) / "c.toml"
             path.write_text("[change_minutes]\nart = 0\nspace = 0.01\n")
             self.assertEqual(load_config(path)["change_seconds"], {"space": 6, "art": 0, "comics": 300})
+
+
+class Stars(unittest.TestCase):
+    HOME, NOW = [52.09, 5.12], 1798220000  # 25 December 2026, 17:33 in UTC
+
+    def test_places(self):  # compared with Skyfield and the DE421 tables of NASA
+        here = Spot(self.HOME, self.NOW)
+        self.assertAlmostEqual(here.sky(37.95, 89.26, today=False)[0], 52.09, delta=0.8)  # the pole star
+        for name, wanted in (("Moon", 1.0), ("Saturn", 39)):
+            self.assertAlmostEqual(here.body(name)[0], wanted, delta=0.7)
+        self.assertAlmostEqual(full_moon(self.NOW), 1800620243, delta=600)
+        for name, up, down in (("Jupiter", 9028, 61143), ("Venus", 36186, 70890)):
+            found = rises(name, self.HOME, self.NOW)
+            self.assertAlmostEqual(found[0] - self.NOW, up, delta=90)
+            self.assertAlmostEqual(found[1] - self.NOW, down, delta=90)
+
+    def test_map(self):
+        data = json.loads(DATA.read_text())
+        for spot in (self.HOME, [70, 20], [-33.9, 151.2]):
+            for now in (self.NOW, self.NOW + 43200, self.NOW + 180 * 86400):
+                m = sky_map(spot, now, data)
+                self.assertTrue(now <= m["time"] <= now + 86400)
+                points = [s[:2] for s in m["stars"]] + [p for line in m["lines"] for p in line]
+                self.assertGreater(len(points), 300)
+                self.assertTrue(all(x * x + y * y <= 1.001 for x, y in points))
+        self.assertTrue(sky_map(self.HOME, self.NOW, data)["now"])
+        later = sky_map(self.HOME, self.NOW - 21600, data)  # by day: the coming evening
+        self.assertFalse(later["now"])
+        self.assertLess(Spot(self.HOME, later["time"]).sun(), DARK)
+
+
+class EarthFilm(unittest.TestCase):
+    def test_each_picture_once_and_old_ones_go(self):
+        earth, stop = Earth(), mock.Mock(wait=lambda s: False)
+        clock = 1798220000
+        with mock.patch("frame.earth.time.time", side_effect=lambda: clock), \
+                mock.patch("frame.earth.download", return_value=picture(80, 48)) as get:
+            earth.load(stop)
+            earth.load(stop)
+            self.assertEqual(get.call_count, 2 * FRAMES)
+            clock += STEP
+            earth.load(stop)
+            self.assertEqual(get.call_count, 2 * FRAMES + 2)
+            answer = earth.get()
+            self.assertEqual([len(f) for f in answer["films"].values()], [FRAMES, FRAMES])
+            self.assertFalse(answer["busy"] or answer["failed"])
+            self.assertTrue(earth.picture("world", answer["films"]["world"][0]))
+            self.assertIsNone(earth.picture("other", 1))
+            clock += 10 * STEP
+            get.side_effect = OSError
+            get.reset_mock()
+            earth.load(stop)
+            self.assertEqual((get.call_count, earth.get()["failed"]), (6, True))  # not all of them
+            self.assertEqual(len(earth.get()["films"]["europe"]), FRAMES - 10)
+
+
+class FamilyPhotos(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.said, self.number, self.photo = [], 0, picture(1200, 900)
+        self.f = self.family()
+
+    def family(self, **more):
+        f = Family({"width": 800, "height": 480, "telegram": more}, "SECRET", self.dir.name)
+        f.call = self.call
+        f.open = lambda address, most, body=None, timeout=20: self.photo
+        return f
+
+    def call(self, method, patience=20, /, **values):
+        if method == "sendMessage":
+            self.said.append((values["chat_id"], values["text"]))
+        return {"file_path": "photos/a.jpg"}
+
+    def send(self, person=7, **message):
+        self.number += 1
+        self.f.take({"update_id": self.number, "message": {"from": {"id": person, "first_name": "<b>Oma", "language_code": "nl"},
+                    "chat": {"type": "private"}, "date": 1798220000, **message}})
+
+    PHOTO = {"photo": [{"file_id": "s", "width": 90, "height": 60}, {"file_id": "l", "width": 1280, "height": 960}]}
+
+    def test_only_after_permission(self):
+        self.send(**self.PHOTO)
+        self.send(**self.PHOTO)
+        self.assertEqual((len(self.said), self.f.book["photos"]), (1, []))
+        self.assertEqual([p["name"] for p in self.f.report()["waiting"]], ["Oma"])
+        self.assertFalse(self.f.allow("8"))
+        self.assertTrue(self.f.allow("7"))
+        self.send(**self.PHOTO, caption="Hoi <i>allemaal</i>")
+        pool = Pool([self.f])
+        for n in (1, 2):
+            pool.add({"key": str(n), "group": self.f.id})
+        pic = pool.next(1)  # before all others, also after going back
+        self.assertEqual(pic["info"], {"by": "Oma", "text": "Hoi allemaal", "taken": "2026-12-25"})
+        self.assertEqual(self.f.report()["news"]["name"], "Oma")
+        again = self.family()  # after a restart
+        self.assertEqual((len(again.book["photos"]), again.book["next"], list(again.book["people"])), (1, 4, ["7"]))
+
+    def test_refused_and_removed(self):
+        self.send()
+        self.f.deny("7")
+        self.send(**self.PHOTO)
+        self.assertEqual((self.f.report()["waiting"], self.f.book["photos"]), ([], []))
+        self.send(8)
+        self.f.allow("8")
+        self.send(8, **self.PHOTO)
+        pool = Pool([self.f])
+        self.f.dropped = lambda: pool.forget_family(self.f)
+        pool.next(0)
+        self.f.deny("8")
+        self.assertEqual((list(Path(self.dir.name).glob("*.jpg")), list(pool.shown), self.f.report()["people"]), ([], [], []))
+
+    def test_groups_and_floods(self):
+        self.send(chat={"type": "group"})
+        for person in range(20, 40):
+            self.send(person)
+        self.assertEqual(len(self.f.book["waiting"]), 5)
+
+    def test_undo_limit_and_bad_files(self):
+        self.f = self.family(most=2)
+        self.send()
+        self.f.allow("7")
+        for _ in range(3):
+            self.send(**self.PHOTO)
+        self.assertEqual(sorted(p.name for p in Path(self.dir.name).glob("*.jpg")), ["2.jpg", "3.jpg"])
+        self.send(text="/weg")
+        self.assertEqual([p["id"] for p in self.f.book["photos"]], [2])
+        self.photo = b"not a picture"
+        self.send(document={"file_id": "d", "mime_type": "image/png"})
+        self.send(document={"file_id": "d", "mime_type": "video/mp4"})
+        self.assertIn("20 MB", self.said[-2][1])
+        self.assertIn("Alleen", self.said[-1][1])
+        self.assertEqual(self.f.book["next"], self.number + 1)
+
+    def test_network_trouble_keeps_the_message(self):
+        self.send()
+        self.f.allow("7")
+        self.f.open = mock.Mock(side_effect=OSError)
+        with self.assertRaises(OSError):
+            self.send(**self.PHOTO)
+        self.assertEqual(self.f.book["next"], 2)
+
+    def test_place_is_removed_and_token_stays_secret(self):
+        exif = Image.Exif()
+        exif.get_ifd(0x8825).update({1: "N", 2: (52.0, 5.0, 0.0), 3: "E", 4: (5.0, 7.0, 0.0)})
+        self.photo = picture(900, 600, exif=exif)
+        self.send()
+        self.f.allow("7")
+        self.send(document={"file_id": "d", "mime_type": "image/jpeg"})
+        self.assertFalse(dict(Image.open(Path(self.dir.name) / "1.jpg").getexif()))
+        self.assertNotIn("SECRET", str(Refused(401)) + (Path(self.dir.name) / "family.json").read_text())
 
 
 class SpaceStation(unittest.TestCase):

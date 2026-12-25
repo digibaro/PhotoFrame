@@ -31,7 +31,7 @@ const api = async (path, method = "GET") => {
 const post = (what, ...values) => api(`/api/${what}?${values.map((v) => "set=" + encodeURIComponent(v)).join("&")}`, "POST");
 const duration = (s) => (s < 60 ? `${s} s` : `${s / 60} ${t.min}`);
 const problem = (g) => (g.on && g.status !== "ok" && g.status !== "starting" ? name(g.status) : "");
-const label = (g) => (g.kind === "internet" ? name(g.label) : g.label);
+const label = (g) => (g.kind !== "samba" ? name(g.label) : g.label);
 
 // Buttons are reused, so an update never replaces one while it is being touched.
 function fill(box, items) {
@@ -61,6 +61,8 @@ function setLanguage(language) {
   drawWeather();
   drawNews();
   if (GALLERIES.includes(view)) drawGallery(view);
+  drawSky();
+  drawEarth();
 }
 
 const PICKS = {
@@ -129,7 +131,7 @@ function showState({ asked = posts, ...s }) {
   drawNight(before);
   if (before && before.fit !== s.fit && current) layers[front].src = `/picture?id=${current}&fit=${s.fit}`;
   for (const kind of ["internet", "samba"]) {
-    fill($("#" + kind), s.groups.filter((g) => g.kind === kind).map((g) => ({
+    fill($("#" + kind), s.groups.filter((g) => (g.kind === "internet") === (kind === "internet")).map((g) => ({
       key: "toggle", value: g.id, label: label(g), on: g.on && !removing,
       note: removing && g.chosen ? t.removing : problem(g) || (g.on ? t.on : t.off) })));
   }
@@ -139,6 +141,7 @@ function showState({ asked = posts, ...s }) {
     $("#dots").replaceChildren(...VIEWS.map(() => document.createElement("i")));
   }
   if (view !== s.view) changeView(s.view);
+  drawFamily(before);
   const photos = view === "photos";
   const over = s.overlay === "on";
   $("#overlay").hidden = !over || !photos;
@@ -230,7 +233,7 @@ function change(old, next, backwards) {
 let info = null;
 function caption(i) {
   if (!i) return "";
-  const parts = [i.caption, i.text];
+  const parts = [i.by ? t.sentBy(i.by) : "", i.caption, i.text];
   if (i.taken) {
     const [y, m, d] = i.taken.split("-").map(Number);
     parts.push(new Date(y, m - 1, d).toLocaleDateString(t.locale, { day: "numeric", month: "long", year: "numeric" }));
@@ -338,7 +341,7 @@ function drawStatus(r) {
   const s = state, f = t.facts;
   const gb = (n) => Math.round(n / 1e9);
   const on = s.groups.filter((g) => g.on);
-  const wrong = on.filter(problem);
+  const wrong = on.filter((g) => problem(g) && g.status !== "no photos yet");
   const list = !r ? [["", t.checking, null]] : [
     [f.version, $("#splash p").textContent, null],
     ...r.servers.map((x) => [`${f.server} ${x.name}`, x.ok ? t.reachable : t.unreachable, x.ok]),
@@ -660,6 +663,257 @@ async function getGallery(id) {
   galleryTimer = setTimeout(() => getGallery(id), g.data && !g.data.busy ? 60000 : 1500);
 }
 
+/* ---- stars ---- */
+
+let sky = null, skyTimer;
+const PLANETS = { Mercury: "#c9b8a8", Venus: "#fff3c4", Mars: "#ff8a5c", Jupiter: "#ffd9a0", Saturn: "#f0d060" };
+const starColor = (bv) => (bv < 0 ? "#b5ccff" : bv < 0.4 ? "#e6eeff" : bv < 0.8 ? "#fff8e8" : bv < 1.3 ? "#ffe0b0" : "#ffc08a");
+const wind = (way) => t.winds[["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(way / 45) % 8]];
+
+function drawMoon(c, x, y, r, age) { // the light side first, then the shadow line as half an ellipse
+  c.save();
+  c.translate(x, y);
+  if (age > 180) c.scale(-1, 1); // waning: lit on the left
+  const phase = Math.cos(age * Math.PI / 180);
+  c.fillStyle = "#2b3140";
+  c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+  c.fillStyle = "#f4ecd0";
+  c.beginPath();
+  c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+  c.ellipse(0, 0, Math.abs(phase) * r, r, 0, Math.PI / 2, -Math.PI / 2, phase > 0);
+  c.fill();
+  c.restore();
+}
+
+function drawSky() {
+  if (view !== "sky") return;
+  const box = $("#sky");
+  box.querySelector(".wait").textContent = sky ? "" : t.galleryWait;
+  box.querySelector(".side").style.visibility = sky ? "" : "hidden";
+  const c = box.querySelector("canvas").getContext("2d"), middle = 240, size = 218;
+  c.clearRect(0, 0, 480, 480);
+  if (!sky) return;
+  const at = ([x, y]) => [middle + x * size, middle + y * size];
+  const back = c.createRadialGradient(middle, middle, 20, middle, middle, size);
+  back.addColorStop(0, "#0b1433");
+  back.addColorStop(1, "#1b2c55");
+  c.fillStyle = back;
+  c.beginPath(); c.arc(middle, middle, size, 0, 7); c.fill();
+  c.strokeStyle = "rgb(130 165 230 / .45)";
+  c.lineWidth = 1;
+  for (const line of sky.lines) {
+    c.beginPath();
+    line.forEach((p, i) => (i ? c.lineTo(...at(p)) : c.moveTo(...at(p))));
+    c.stroke();
+  }
+  for (const [x, y, bright, color] of sky.stars) {
+    c.fillStyle = starColor(color);
+    c.beginPath(); c.arc(...at([x, y]), Math.max(0.7, 3.7 - 0.72 * bright), 0, 7); c.fill();
+  }
+  // Labels: the most important first; one that would cover another is left out.
+  const taken = [];
+  const write = (text, [x, y], font, color, below = 0) => {
+    c.font = font;
+    const w = c.measureText(text).width / 2 + 3, left = Math.min(476 - w, Math.max(4 + w, x));
+    const mine = [left - w, y + below - 8, left + w, y + below + 8];
+    if (taken.some((o) => mine[0] < o[2] && mine[2] > o[0] && mine[1] < o[3] && mine[3] > o[1])) return;
+    taken.push(mine);
+    c.fillStyle = color;
+    c.fillText(text, left, y + below);
+  };
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  t.compass.forEach((text, i) => {
+    const a = i * Math.PI / 2, far = size + 11;
+    write(text, [middle - Math.sin(a) * far, middle - Math.cos(a) * far], "700 17px sans-serif", "#9cc4ff");
+  });
+  if (sky.moon.at) {
+    const [x, y] = at(sky.moon.at);
+    drawMoon(c, x, y, 11, sky.moon.age);
+    taken.push([x - 12, y - 12, x + 12, y + 12]);
+    write(t.planets.Moon, [x, y], "700 14px sans-serif", "#fff", y > 440 ? -20 : 20);
+  }
+  for (const p of sky.planets) {
+    if (!p.at) continue;
+    const [x, y] = at(p.at);
+    c.fillStyle = PLANETS[p.name];
+    c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill();
+    write(t.planets[p.name], [x, y], "700 14px sans-serif", PLANETS[p.name], y > 440 ? -14 : 14);
+  }
+  for (const rank of [1, 2]) {
+    for (const [text, r, x, y] of sky.names) if (r === rank) write(t.constellations[text] ?? text, at([x, y]), "13px sans-serif", "#a9bfe8");
+  }
+  for (const [x, y, , , text] of sky.stars) if (text) write(text, at([x, y]), "12px sans-serif", "#fff", 12);
+
+  const shown = new Date(sky.time * 1000);
+  $("#sky-place").textContent = t.skyFrom(sky.place);
+  $("#sky-time").textContent = sky.now ? `${t.skyNow}, ${clockTime(shown)}` : t.skyLater(clockTime(shown), shown.getHours() >= 15);
+  const m = sky.moon, clock = (time) => clockTime(new Date(time * 1000));
+  const small = $(".moon canvas").getContext("2d");
+  small.clearRect(0, 0, 76, 76);
+  drawMoon(small, 38, 38, 36, m.age);
+  $("#moon-name").textContent = `${t.moons[Math.round(m.age / 45) % 8]}, ${m.lit}%`;
+  const where = (b) => (b.at ? `${t.highIn(wind(b.way), b.high)}${b.set && b.set - sky.time < 43200 ? `, ${t.setsAt(clock(b.set))}` : ""}`
+    : b.rise && b.rise - sky.time < 50400 ? t.risesAt(clock(b.rise)) : t.notUp);
+  $("#moon-way").textContent = where(m);
+  $("#moon-full").textContent = t.fullMoon(new Date(m.full * 1000).toLocaleDateString(t.locale, { weekday: "short", day: "numeric", month: "long" }));
+  $("#planets").replaceChildren(...sky.planets.map((p) => {
+    const row = document.createElement("div"), dot = document.createElement("i");
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dot.style.background = PLANETS[p.name];
+    dt.textContent = t.planets[p.name];
+    dd.textContent = where(p);
+    row.classList.toggle("up", !!p.at);
+    row.append(dot, dt, dd);
+    return row;
+  }));
+}
+
+async function getSky() {
+  clearTimeout(skyTimer);
+  if (view !== "sky") return;
+  try { sky = await api("/api/sky"); } catch { /* keep what is shown */ }
+  drawSky();
+  clearTimeout(skyTimer);
+  skyTimer = setTimeout(getSky, sky ? 60000 : 3000);
+}
+
+/* ---- the earth from space ---- */
+
+const film = { area: "europe", data: null, pictures: new Map(), at: 0, timer: 0, ask: 0 };
+const filmTimes = () => (film.data?.films[film.area] ?? []).filter((time) => film.pictures.get(time)?.ready);
+
+function drawEarth(time) {
+  if (view !== "earth") return;
+  $("#earth-area").textContent = film.area === "europe" ? t.world : t.europe;
+  $("#earth .credit").textContent = `Meteosat · © EUMETSAT ${new Date().getFullYear()}`;
+  const have = filmTimes().length, all_ = film.data?.films[film.area].length ?? 0;
+  $("#earth .wait").textContent = have ? "" : film.data?.failed && !all_ ? t.galleryFailed : t.galleryWait;
+  if (!time) return;
+  const c = $("#earth canvas").getContext("2d"), image = film.pictures.get(time).image;
+  if (film.area === "world") {
+    c.clearRect(0, 0, 800, 480);
+    c.drawImage(image, 160, 0, 480, 480);
+  } else {
+    c.drawImage(image, 0, 0, 800, 480);
+    const spot = film.data.spot;
+    if (spot) { // the chosen town, placed as on a web map
+      const [left, bottom, right, top] = film.data.edges, radius = 6378137;
+      const x = (radius * spot[1] * Math.PI / 180 - left) / (right - left) * 800;
+      const y = (top - radius * Math.log(Math.tan(Math.PI / 4 + spot[0] * Math.PI / 360))) / (top - bottom) * 480;
+      c.strokeStyle = "#ff5f6d";
+      c.lineWidth = 2.5;
+      c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke();
+    }
+  }
+  const d = new Date(time * 1000);
+  $("#earth-time").textContent = `${d.toLocaleDateString(t.locale, { weekday: "short" })} ${clockTime(d)}`;
+}
+
+function playFilm() {
+  clearTimeout(film.timer);
+  if (view !== "earth" || state?.dark === "dark") return;
+  const times = filmTimes();
+  if (film.at >= times.length) film.at = 0;
+  const last = film.at === times.length - 1;
+  drawEarth(times[film.at]);
+  film.at++;
+  film.timer = setTimeout(playFilm, last ? 3000 : 160); // rest at the newest picture
+}
+
+async function loadFilm() { // one at a time; the newest first, so there is something to see at once
+  if (film.loading) return;
+  film.loading = true;
+  for (;;) {
+    const area = film.area;
+    const time = view === "earth" && [...film.data?.films[area] ?? []].reverse().find((x) => !film.pictures.has(x));
+    if (!time) break;
+    const entry = { image: new Image(), ready: false };
+    film.pictures.set(time, entry);
+    entry.image.src = `/earth-picture?area=${area}&id=${time}`;
+    await entry.image.decode().then(() => { entry.ready = true; }, () => {});
+    if (filmTimes().length === 1) { film.at = 0; playFilm(); }
+  }
+  film.loading = false;
+}
+
+function openEarth(area = film.area) {
+  if (area !== film.area) $("#earth canvas").getContext("2d").clearRect(0, 0, 800, 480);
+  film.area = area;
+  film.pictures = new Map();
+  film.at = 0;
+  $("#earth-time").textContent = "";
+  drawEarth();
+  getEarth();
+}
+
+async function getEarth() {
+  clearTimeout(film.ask);
+  if (view !== "earth") return;
+  try { film.data = await api("/api/earth"); } catch { /* keep what is shown */ }
+  if (view !== "earth") return;
+  const now = film.data?.films[film.area] ?? [];
+  for (const [time, p] of film.pictures) if (!now.includes(time) || (!p.ready && p.image.complete)) film.pictures.delete(time);
+  drawEarth();
+  loadFilm();
+  playFilm();
+  clearTimeout(film.ask);
+  film.ask = setTimeout(getEarth, film.data && !film.data.busy ? 60000 : 3000);
+}
+
+/* ---- photos sent by family ---- */
+
+let noticeTimer, noticeOpens = "", told = new Set(), expel = "";
+function notice(text, opens, wait = 12000) {
+  if (state.dark) return;
+  noticeOpens = opens;
+  $("#notice").textContent = text;
+  $("#notice").hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { $("#notice").hidden = true; }, wait);
+}
+
+function drawFamily(before) {
+  const f = state.family;
+  $("#v-family").textContent = !f ? t.familyNone : f.trouble ? name(f.trouble) : t.familyCount(f.people.length, f.waiting.length);
+  $("#family-note").textContent = !f ? t.familyOff : f.trouble ? name(f.trouble) : f.bot ? t.familyHow(f.bot) : t.checking;
+  const list = f ? [...f.waiting.map((p) => ({ ...p, asks: true })), ...f.people] : [];
+  const now = JSON.stringify([t.locale, expel, list]);
+  if ($("#people").dataset.shown !== now) { // else a button could be replaced while it is touched
+    $("#people").dataset.shown = now;
+    $("#people").replaceChildren(...list.map((p) => {
+      const row = document.createElement("div"), who = document.createElement("div");
+      const title = document.createElement("b"), note = document.createElement("small");
+      row.className = "person";
+      title.textContent = p.name;
+      note.textContent = [p.user ? "@" + p.user : "", p.asks ? t.asks : t.sent(p.photos)].filter(Boolean).join(" · ");
+      who.append(title, note);
+      const button = (key, text, style) => {
+        const b = document.createElement("button");
+        b.dataset[key] = p.id;
+        b.textContent = text;
+        if (style) b.className = style;
+        return b;
+      };
+      const no = button("deny", expel === p.id ? t.sure : p.asks ? t.deny : t.expel, expel === p.id ? "sure" : "");
+      row.append(who, ...(p.asks ? [button("allow", t.allow, "main")] : []), no);
+      return row;
+    }));
+    if (f && !f.trouble && !list.length) {
+      const p = document.createElement("p");
+      p.textContent = t.familyNobody;
+      $("#people").replaceChildren(p);
+    }
+  }
+  if (!f || state.dark) return;
+  for (const p of f.waiting) if (!told.has(p.id)) { told.add(p.id); notice(t.wants(p.name), "family"); }
+  if (f.news && before && f.news.id !== before.family?.news?.id) {
+    const now = view === "photos" && !paused && $("#zoom").hidden && panels.every((p) => p.hidden);
+    notice(t.newPhoto(f.news.name), "photos", now ? 5000 : 12000);
+    if (now) setTimeout(() => go("next"));
+  }
+}
+
 /* ---- folder explorer ---- */
 
 const PER_PAGE = 6;
@@ -745,6 +999,7 @@ function askSure(action) { // the first tap asks, the second one within 5 second
 function open(id) {
   if (id !== "pictures") removing = false;
   if (id !== "power") askSure("");
+  if (id !== "family") expel = "";
   for (const p of panels) p.hidden = p.id !== id;
   clearTimeout(hideTimer);
   if (id) hideTimer = setTimeout(() => open(""), id === "controls" ? 15000 : id === "explorer" ? 90000 : 30000);
@@ -761,7 +1016,7 @@ async function setView(value, side = 0) {
 
 // Swiping goes along this row; the finger pulls in the screen next to it.
 let VIEWS = []; // from config.toml
-const ALL = ["clock", "photos", "space", "comics", "art", "news", "status"];
+const ALL = ["clock", "photos", "space", "sky", "earth", "comics", "art", "news", "status"];
 let slide = 0;
 
 function swipe(right) {
@@ -787,6 +1042,9 @@ function changeView(next) {
   if (next === "news") { $("#headlines").scrollTop = 0; loadPictures(); getNews(); }
   else $("#story-picture").removeAttribute("src");
   if (GALLERIES.includes(next)) openGallery(next);
+  if (next === "sky") { drawSky(); getSky(); }
+  if (next === "earth") openEarth();
+  else { clearTimeout(film.timer); film.pictures = new Map(); } // gives the memory back
   if (next === "status") { drawStatus(null); getStatus().catch(() => {}); }
 }
 
@@ -834,7 +1092,20 @@ async function press(b) {
     drawWeather();
     getWeather();
     open("");
-  } else if (d.folder) {
+  } else if (d.allow) {
+    showState(await post("allow", d.allow));
+  } else if (d.deny) {
+    const sureNow = expel === d.deny;
+    expel = sureNow ? "" : d.deny;
+    showState(sureNow ? await post("deny", d.deny) : state);
+    if (sureNow && view === "photos" && state.groups.find((g) => g.id === group)?.kind === "family") go("next");
+  } else if (b.id === "notice") {
+    b.hidden = true;
+    if (noticeOpens === "family") open("family");
+    else if (view === "photos") { open(""); if (paused) go("next"); }
+    else await setView("photos");
+  } else if (b.id === "earth-area") openEarth(film.area === "europe" ? "world" : "europe");
+  else if (d.folder) {
     await browse(d.folder);
   } else if (d.power) {
     if (sure !== d.power) return askSure(d.power);

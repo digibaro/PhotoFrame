@@ -12,6 +12,9 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 | `frame/screen.py`, `sun.py` | Brightness, night hours, sunrise and sunset |
 | `frame/weather.py`, `news.py`, `status.py` | The other screens |
 | `frame/gallery.py` | Space, art and comics |
+| `frame/sky.py`, `stars.json` | The stars, planets and moon |
+| `frame/earth.py` | Film from the weather satellite |
+| `frame/telegram.py` | Photos sent by family |
 | `frame/iss.py` | When the space station can be seen |
 | `frame/geo.py`, `tools/get_places.py` | Place names from a list on the Pi |
 | `web/` | The page; all texts are in `texts.js` |
@@ -19,7 +22,7 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 ## Data
 
 All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in each folder), `dates.db`, `stored.db`
-(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
+(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
 
 ## Rules it keeps
 

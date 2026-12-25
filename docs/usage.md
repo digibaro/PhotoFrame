@@ -4,11 +4,11 @@ Names are given as on the English screen, with the Dutch name in brackets.
 
 ## Screens
 
-Swipe between seven screens. PhotoFrame always starts with the photos.
+Swipe between nine screens. PhotoFrame always starts with the photos.
 
-| Clock and weather | **Photos** | Space | Comics | Art | News | Status |
-|---|---|---|---|---|---|---|
-| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x |
+| Clock and weather | **Photos** | Space | Stars | Earth | Comics | Art | News | Status |
+|---|---|---|---|---|---|---|---|---|
+| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x | left 6x | left 7x |
 
 Which screens there are, and their order, is set in [config.toml](configuration.md). Dots at the bottom show where you are. Tap a screen for the menu; the news has a
 **Menu** button. The menu closes by itself after 15 seconds.
@@ -56,6 +56,24 @@ A picture from the Hubble, Webb or ESO telescopes, the newest first and another 
   moves steadily. Times count from 10 degrees above the horizon, and only when the sky is dark and the station is in
   sunlight. When there is no such moment in the next 5 days, the next pass is shown as not visible
 
+## Stars
+
+The whole sky above the town of the weather: straight up is in the middle, the horizon is the edge. Hold it above your head
+with N to the north; that is why east is on the left. In the dark it shows this moment, by day the coming evening.
+On the right: the moon and its phase, and where the planets are or when they rise.
+
+## Earth
+
+The past 12 hours from the Meteosat satellite, a picture every 20 minutes. The newest one stays for 3 seconds. The button switches
+between Europe and the whole earth. The red circle is the town of the weather. At night you see city lights and
+clouds; low clouds and fog are blue. The newest picture is 15 to 40 minutes old.
+
+## Photos from family
+
+A photo somebody sends appears at once, also when another screen is shown: then a blue notice comes, tap it to see the photo. Later the photos
+come back between the others, each at most every half hour. Under **Receive photos** in the settings you decide who can send.
+How to set it up: [Photos from family](telegram.md).
+
 ## Art
 
 Every day one painting by a Dutch master from the Rijksmuseum and one work from The Met in New York; with the quote of the
@@ -84,6 +102,7 @@ Closer to 0 is stronger. It is measured again every 10 seconds.
 | Transition (Overgang) | Fade, slide, slow zoom or none |
 | Offline photos (Offline foto's) | Keep 0, 100, 300 or 1000 photos on the Pi for when the share is away. They are not encrypted |
 | Follow the sun (Volg de zon) | Goes gradually to the evening brightness around sunset, and back around sunrise. The night hours go first |
+| Receive photos (Foto's ontvangen) | Who can send photos with Telegram; allow, refuse or remove people |
 | Status | Connections, Wi-Fi channel and signal, temperature, power supply, free space and version |
 | Language (Taal) | Dutch or English |
 

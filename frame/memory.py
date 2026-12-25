@@ -15,7 +15,7 @@ from .sources import ORDERS
 DELAYS = (5, 10, 15, 30, 60, 120, 300, 600)  # seconds, offered on the screen
 STORES = (0, 100, 300, 1000)                 # photos to keep on the Pi
 OPTIONS = {  # name: allowed values, the first one is the default
-    "language": ("nl", "en"), "view": ("photos", "clock", "news", "comics", "space", "art", "status"), "order": tuple(ORDERS),
+    "language": ("nl", "en"), "view": ("photos", "clock", "news", "comics", "space", "art", "status", "earth", "sky"), "order": tuple(ORDERS),
     "overlay": ("off", "on"), "captions": ("on", "off"), "fit": FITS,
     "transition": ("fade", "slide", "zoom", "none"), "night": ("off", "dim", "dark"),
     "sun": ("off", "on"),
