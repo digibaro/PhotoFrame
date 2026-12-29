@@ -54,6 +54,7 @@ tools/add_icon.sh                       # optional: icon on the desktop and in t
 - [Use](docs/usage.md): every screen and setting
 - [Photos from family](docs/telegram.md): making a Telegram bot
 - [Configuration](docs/configuration.md): `config.toml` and `.env`
+- [Touchscreen repair](touch-repair/README.md): separate, optional service for when touch does not work after a boot
 - [Development](docs/development.md): how it is built, files, tests, versions
 
 ## Sources

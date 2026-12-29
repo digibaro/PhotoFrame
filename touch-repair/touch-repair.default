@@ -1,0 +1,7 @@
+# Settings of touch-repair.service. They count from the next boot.
+# Longest time to wait for the touchscreen at boot, in seconds (1-120)
+TOUCH_WAIT=30
+# Rest before each check, in seconds (1-60)
+TOUCH_SETTLE=3
+# How often the driver may be restarted; 0 = only write in the log (0-10)
+TOUCH_TRIES=3
