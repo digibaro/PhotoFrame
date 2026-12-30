@@ -17,6 +17,7 @@ from pathlib import Path
 DRIVER = Path("/sys/bus/i2c/drivers/edt_ft5x06")
 SETTINGS = {"TOUCH_WAIT": (30, 1, 120), "TOUCH_SETTLE": (3, 1, 60), "TOUCH_TRIES": (3, 0, 10)}  # default, lowest, highest
 SIZE = 800, 480
+MOST = 10  # fingers; the chip reports 15 until the first touch after its start, and that blocks nothing
 
 
 def settings(env):
@@ -109,8 +110,8 @@ def look(touch, pause=0.5, times=6):
         if touch.linux_felt():
             return "ok", "Linux receives touches"
         frames.append(touch.frame())
-        if frames[-1] and not frames[-1][0]:
-            return "ok", "the chip reports no finger"
+        if frames[-1] and not 0 < frames[-1][0] <= MOST:
+            return "ok", "the chip reports no finger" if not frames[-1][0] else "not touched since the start"
     good = [f for f in frames if f]
     if len(good) < 2:
         return "no answer", "the chip does not answer"

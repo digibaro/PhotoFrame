@@ -34,6 +34,9 @@ At every boot:
 
 The picture stays on during a repair. Touch is away for about 5 seconds.
 
+Until the first touch after its start the chip reports 15 fingers, which is impossible. That blocks nothing, because a real touch changes the
+number. Versions before 30 December 2026 took it for a stuck finger: a log with `15 finger(s)` was a false alarm.
+
 **Limits:** it checks once per boot, not later. It cannot repair a loose cable or something that keeps pressing on the screen; the
 log then says where.
 
@@ -98,6 +101,7 @@ After a change: `sudo systemctl restart systemd-journald`. This writes a little 
 | In the log | Meaning |
 |---|---|
 | `ok: the chip reports no finger` | Fine |
+| `ok: not touched since the start` | Fine; the chip has no position yet |
 | `ok: Linux receives touches` | Fine, the screen was touched already |
 | `stuck: the chip keeps reporting 1 finger(s) ...` | The problem was found; the repair follows |
 | `repaired after 1 restart(s) of the driver` | Solved |

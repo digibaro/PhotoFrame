@@ -130,11 +130,12 @@ function showState({ asked = posts, ...s }) {
   $("#remove").classList.toggle("on", removing);
   drawNight(before);
   if (before && before.fit !== s.fit && current) layers[front].src = `/picture?id=${current}&fit=${s.fit}`;
-  for (const kind of ["internet", "samba"]) {
-    fill($("#" + kind), s.groups.filter((g) => (g.kind === "internet") === (kind === "internet")).map((g) => ({
+  for (const [kind, box] of [["internet", "internet"], ["samba", "samba"], ["family", "telegram"]]) {
+    fill($("#" + box), s.groups.filter((g) => g.kind === kind).map((g) => ({
       key: "toggle", value: g.id, label: label(g), on: g.on && !removing,
       note: removing && g.chosen ? t.removing : problem(g) || (g.on ? t.on : t.off) })));
   }
+  $("#telegram-title").hidden = !$("#telegram").children.length;
   $("#nothing").hidden = $("#samba").children.length > 0;
   if (s.views.join() !== VIEWS.join()) {
     VIEWS = s.views;
@@ -863,9 +864,8 @@ async function getEarth() {
 
 /* ---- photos sent by family ---- */
 
-let noticeTimer, noticeOpens = "", told = new Set(), expel = "";
-function notice(text, opens, wait = 12000) {
-  if (state.dark) return;
+let noticeTimer, noticeOpens = "", told = new Set(), expel = "", newest = 0;
+function notice(text, opens, wait = 60000) { // `opens`: the panel, or the number of the photo
   noticeOpens = opens;
   $("#notice").textContent = text;
   $("#notice").hidden = false;
@@ -905,13 +905,24 @@ function drawFamily(before) {
       $("#people").replaceChildren(p);
     }
   }
-  if (!f || state.dark) return;
+  if (!before) newest = f?.news?.id ?? 0; // from before this page was there
+  if (typeof noticeOpens === "number" && noticeOpens !== f?.news?.id) $("#notice").hidden = true; // taken away again
+  if (!f || state.dark) return; // at night they wait until somebody wakes the screen
   for (const p of f.waiting) if (!told.has(p.id)) { told.add(p.id); notice(t.wants(p.name), "family"); }
-  if (f.news && before && f.news.id !== before.family?.news?.id) {
-    const now = view === "photos" && !paused && $("#zoom").hidden && panels.every((p) => p.hidden);
-    notice(t.newPhoto(f.news.name), "photos", now ? 5000 : 12000);
-    if (now) setTimeout(() => go("next"));
+  if (f.news && f.news.id > newest) {
+    newest = f.news.id;
+    const now = view === "photos" && state.groups.some((g) => g.kind === "family" && g.on) && !paused && $("#zoom").hidden && panels.every((p) => p.hidden);
+    notice(t.newPhoto(f.news.name), newest, now ? 8000 : 60000);
+    if (now) showSent(newest).catch(() => {});
   }
+}
+
+async function showSent(id) { // the photo itself, on the photo screen
+  while (busy) await new Promise((r) => setTimeout(r, 100));
+  if (info?.photo === id && layers[front].classList.contains("on")) return; // it is there already
+  clearTimeout(timer);
+  await post("show", id);
+  await go("next");
 }
 
 /* ---- folder explorer ---- */
@@ -1102,8 +1113,12 @@ async function press(b) {
   } else if (b.id === "notice") {
     b.hidden = true;
     if (noticeOpens === "family") open("family");
-    else if (view === "photos") { open(""); if (paused) go("next"); }
-    else await setView("photos");
+    else {
+      endZoom();
+      open("");
+      if (view !== "photos") await setView("photos");
+      await showSent(noticeOpens);
+    }
   } else if (b.id === "earth-area") openEarth(film.area === "europe" ? "world" : "europe");
   else if (d.folder) {
     await browse(d.folder);

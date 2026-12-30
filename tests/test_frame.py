@@ -473,7 +473,7 @@ class FamilyPhotos(unittest.TestCase):
         for n in (1, 2):
             pool.add({"key": str(n), "group": self.f.id})
         pic = pool.next(1)  # before all others, also after going back
-        self.assertEqual(pic["info"], {"by": "Oma", "text": "Hoi allemaal", "taken": "2026-12-25"})
+        self.assertEqual(pic["info"], {"by": "Oma", "text": "Hoi allemaal", "taken": "2026-12-25", "photo": 1})
         self.assertEqual(self.f.report()["news"]["name"], "Oma")
         again = self.family()  # after a restart
         self.assertEqual((len(again.book["photos"]), again.book["next"], list(again.book["people"])), (1, 4, ["7"]))
@@ -491,6 +491,24 @@ class FamilyPhotos(unittest.TestCase):
         pool.next(0)
         self.f.deny("8")
         self.assertEqual((list(Path(self.dir.name).glob("*.jpg")), list(pool.shown), self.f.report()["people"]), ([], [], []))
+
+    def test_asked_for_with_a_tap(self):
+        self.send()
+        self.f.allow("7")
+        self.f.on = False
+        for _ in range(3):
+            self.send(**self.PHOTO)
+        other = mock.Mock(on=True, kind="samba", id="g", status="ok", turn=0)
+        other.ready.empty.return_value = True
+        pool = Pool([other, self.f])
+        self.assertEqual(self.f.report()["news"]["id"], 3)  # announced, also when the group is off
+        self.assertIsNone(pool.next(0))
+        self.assertTrue(self.f.show("2"))
+        self.assertEqual(pool.next(0)["info"]["photo"], 2)
+        self.assertIsNone(pool.next(pool.last))
+        self.assertFalse(self.f.show("9") or self.f.show("x"))
+        self.send(text="/undo")
+        self.assertIsNone(self.f.report()["news"])
 
     def test_groups_and_floods(self):
         self.send(chat={"type": "group"})

@@ -42,6 +42,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.run_it(Fake([FREE]))[:2], (0, 0))
         self.assertEqual(self.run_it(Fake([STUCK], felt=True))[:2], (0, 0))  # somebody touches, and it works
 
+    def test_not_touched_yet(self):  # registers full of ones, as after every start
+        self.assertEqual(self.run_it(Fake([(15, -3296, -3616)]))[:2], (0, 0))
+
     def test_short_touch_at_boot(self):
         self.assertEqual(self.run_it(Fake([STUCK, STUCK, FREE]))[:2], (0, 0))
 

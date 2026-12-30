@@ -301,6 +301,8 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                 return self.reply(self.state())
             if what in ("allow", "deny") and family and (family.allow if what == "allow" else family.deny)(value):
                 return self.reply(self.state())
+            if what == "show" and family and family.show(value):
+                return self.reply(self.state())
             if what == "wake":
                 return self.reply(self.state())
             if what in ("folder", "flat") and len(values) <= folders.most and all(map(folders.valid, values)):

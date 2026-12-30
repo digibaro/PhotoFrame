@@ -52,6 +52,7 @@ class Family(Source):
         self.token, self.folder, self.language, self.alone = token, Path(folder), language, alone
         self.most = max(1, int(cfg.get("telegram", {}).get("most", 500)))
         self.lock, self.name, self.trouble, self.dropped = threading.RLock(), "", "", lambda: None
+        self.wanted = None  # asked for on the screen, with a tap on the notice
         self.fresh, self.news, self.seen, self.thanked = deque(), None, {}, deque(maxlen=50)
         self.book = {"next": 0, "last": 0, "people": {}, "waiting": {}, "blocked": [], "photos": []}
         try:
@@ -199,7 +200,7 @@ class Family(Source):
             extra = [p["id"] for p in self.book["photos"][:-self.most]]
             if self.on:
                 self.fresh.append(photo["id"])
-                self.news = {"id": photo["id"], "name": name}
+            self.news = {"id": photo["id"], "name": name}
             self.status = "ok"
         if extra:
             self.drop(extra)
@@ -210,6 +211,8 @@ class Family(Source):
             self.book["photos"] = [p for p in self.book["photos"] if p["id"] not in ids]
             self.turn += 1  # also those prepared already
             self.fresh = deque(i for i in self.fresh if i not in ids)
+            if self.news and self.news["id"] in ids:
+                self.news = None
             self.save()
             for i in ids:
                 self.file(i).unlink(missing_ok=True)
@@ -225,13 +228,13 @@ class Family(Source):
         base, _ = prepare(self.file(photo["id"]).read_bytes(), self.cfg["width"], self.cfg["height"])
         self.seen[photo["id"]] = time.monotonic()
         day = datetime.fromtimestamp(photo["time"]).date().isoformat()
-        return {"base": base, "info": {"by": photo["name"], "text": photo["text"], "taken": day}, "key": str(photo["id"]),
+        return {"base": base, "info": {"by": photo["name"], "text": photo["text"], "taken": day, "photo": photo["id"]}, "key": str(photo["id"]),
                 "group": self.id, "turn": turn, "order": "", "local": True}
 
     def first(self):
-        """A photo that just came in: it goes before all others."""
-        while self.on and self.fresh:
-            id_ = self.fresh.popleft()
+        """A photo asked for with a tap, also when the group is off, or one that just came in: before all others."""
+        while self.wanted or self.on and self.fresh:
+            id_, self.wanted = self.wanted or self.fresh.popleft(), None
             photo = next((p for p in self.book["photos"] if p["id"] == id_), None)
             try:
                 if photo:
@@ -255,6 +258,14 @@ class Family(Source):
                 logging.warning("family: skipped a picture: %s", type(exc).__name__)
                 self.seen[photo["id"]] = time.monotonic()
                 time.sleep(5)
+
+    def show(self, id_):
+        with self.lock:
+            if not self.has(id_):
+                return False
+            self.wanted = int(id_)
+            self.fresh = deque(i for i in self.fresh if i != self.wanted)
+            return True
 
     def original(self, key):
         return self.file(key).read_bytes()

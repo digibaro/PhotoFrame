@@ -70,7 +70,8 @@ clouds; low clouds and fog are blue. The newest picture is 15 to 40 minutes old.
 
 ## Photos from family
 
-A photo somebody sends appears at once, also when another screen is shown: then a blue notice comes, tap it to see the photo. Later the photos
+A blue notice comes on every screen when somebody sends a photo; tap it to see that photo. It stays for a minute, and at night it waits until
+you wake the screen. On the photo screen the photo also appears by itself. Later the photos
 come back between the others, each at most every half hour. Under **Receive photos** in the settings you decide who can send.
 How to set it up: [Photos from family](telegram.md).
 
