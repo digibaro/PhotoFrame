@@ -72,7 +72,7 @@ const PICKS = {
   transition: { title: "transitionTitle", items: () => Object.entries(t.transitions) },
   store: { title: "storeTitle", items: (s) => s.stores.map((n) => [n, n ? String(n) : t.none]) },
 };
-let picking = "seconds", from = "controls", removing = false;
+let picking = "seconds", from = "controls", removing = false, emptying = false;
 
 function drawPick(s) {
   const p = PICKS[picking];
@@ -124,8 +124,13 @@ function showState({ asked = posts, ...s }) {
   fill($("#nights"), Object.entries(t.nights).map(([id, text]) => ({ key: "night", value: id, label: text, note: dimmed[id], on: id === s.night })));
   $("#times").style.visibility = s.night === "off" ? "hidden" : "";
   fill($("#towns"), s.places.map((p) => ({ key: "place", value: p, label: p, on: p === s.place })));
-  const chosen = s.groups.some((g) => g.chosen);
+  const chosen = s.groups.filter((g) => g.chosen).length;
   if (!chosen) removing = false;
+  if (!removing) emptying = false;
+  $("#to-order").hidden = removing;
+  $("#remove-all").hidden = !removing;
+  $("#remove-all").textContent = emptying ? t.removeAllSure(chosen) : t.removeAll;
+  $("#remove-all").classList.toggle("sure", emptying);
   $("#remove").hidden = !chosen;
   $("#remove").classList.toggle("on", removing);
   drawNight(before);
@@ -1030,7 +1035,7 @@ function askSure(action) { // the first tap asks, the second one within 5 second
 }
 
 function open(id) {
-  if (id !== "pictures") removing = false;
+  if (id !== "pictures") removing = emptying = false;
   if (id !== "power") askSure("");
   if (id !== "family") expel = "";
   if (id !== "controls") doomed = 0;
@@ -1113,6 +1118,7 @@ async function press(b) {
     showState(await api("/api/state"));
   } else if (d.toggle && removing) {
     if (!state.groups.find((g) => g.id === d.toggle)?.chosen) return;
+    emptying = false;
     const s = await post("remove", d.toggle);
     showState(s);
     if (view === "photos" && !s.groups.find((g) => g.id === group)?.on) go("next");
@@ -1194,6 +1200,13 @@ async function press(b) {
   else if (b.id === "captions") showState(await post("captions", state.captions ? "off" : "on"));
   else if (b.id === "deep") { deep = !deep; drawExplorer(); }
   else if (b.id === "remove") { removing = !removing; showState(state); }
+  else if (b.id === "remove-all") {
+    if (!emptying) { emptying = true; return showState(state); }
+    emptying = false;
+    const s = await post("removeall", 1);
+    showState(s);
+    if (view === "photos" && !s.groups.find((g) => g.id === group)?.on) go("next");
+  }
   else if (b.id === "pick-done") { open(from); showState(await api("/api/state")); }
   else if (b.id === "restart-order") {
     showState(await post("restart", 1));

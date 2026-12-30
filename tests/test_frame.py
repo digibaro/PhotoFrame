@@ -877,6 +877,18 @@ class Chosen(unittest.TestCase):
         self.assertEqual(len(self.pool.sources), 8)
         self.assertEqual([f["path"][-2:] for f in Choices(self.file).folders][-1], "11")
 
+    def test_remove_all(self):
+        fixed = mock.Mock(id="samba:A", kind="samba", on=False, gone=False)
+        self.pool.sources.append(fixed)
+        with mock.patch("frame.sources.Samba.start"):
+            for n in range(3):
+                self.f.choose(f"//srv/pics/{n}")
+        fixed.on = False
+        self.f.remove_all()
+        self.assertEqual((self.pool.sources, fixed.on), ([fixed], True))  # from config.toml: stays, and something must be on
+        self.assertEqual(Choices(self.file).folders, [])
+        self.f.remove_all()
+
     def test_old_state_file(self):
         self.file.write_text('{"seconds": 15, "off": ["samba:Family"], "order": "alphabetical", "folder": "//srv/pics/x",'
                              '"captions": "off", "brightness": 7, "fit": "bad"}')

@@ -17,7 +17,7 @@ Which screens there are, and their order, is set in [config.toml](configuration.
 
 | Button | What it does |
 |---|---|
-| Picture groups (Fotogroepen) | Internet groups and share folders on or off. **Remove** takes a chosen folder off the list, never off the server |
+| Picture groups (Fotogroepen) | Internet groups and share folders on or off. **Remove** takes a chosen folder off the list, never off the server; after that, **Remove all** (Alles weghalen) takes off all of them. Folders from `config.toml` stay |
 | Choose folder (Map kiezen) | Browse the shares and show one folder or several |
 | Clock and weather (Klok en weer) | Full-screen clock with the forecast |
 | Every ... (Elke ...) | Time per photo, 5 seconds to 10 minutes |

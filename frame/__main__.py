@@ -315,6 +315,9 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                 return self.reply(self.state())
             if what == "remove" and folders.remove(value):
                 return self.reply(self.state())
+            if what == "removeall":
+                folders.remove_all()
+                return self.reply(self.state())
             if url.path == "/api/power" and value in ("reboot", "poweroff"):
                 return self.reply({"error": not power(value)})
             source = next((s for s in pool.sources if s.id == value), None)
@@ -446,10 +449,19 @@ class Folders:
         if id_ not in ["chosen:" + f["path"] for f in self.choices.folders]:
             return False
         self.forget(id_)
+        self.keep_one_on()
+        return True
+
+    def remove_all(self):
+        """Take all chosen folders off the list; those in config.toml stay."""
+        for f in list(self.choices.folders):
+            self.forget("chosen:" + f["path"])
+        self.keep_one_on()
+
+    def keep_one_on(self):
         if self.pool.sources and not any(s.on for s in self.pool.sources):  # something must be on
             next((s for s in self.pool.sources if s.kind == "samba"), self.pool.sources[0]).on = True
         self.save()
-        return True
 
 
 class Browser:
