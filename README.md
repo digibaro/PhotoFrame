@@ -14,6 +14,10 @@ space, the stars, the earth from a satellite, planes nearby, art, comics, games 
 |---|---|
 | ![Stars](docs/images/stars.png) | ![Earth](docs/images/earth.png) |
 
+| Planes | Games |
+|---|---|
+| ![Planes](docs/images/planes.png) | ![Sliding puzzle](docs/images/games.png) |
+
 | Comics | Art |
 |---|---|
 | ![Comics](docs/images/comics.png) | ![Art](docs/images/art.png) |
@@ -84,5 +88,7 @@ In the screenshots:
 - "Grand canyon march 2013" by Tomascastelazo, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 - "Bringing hidden stars to light", ESA/Webb, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - The earth on 25 December 2026: contains modified EUMETSAT Meteosat data 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- "Julian Alps from Vrsic Pass (3)" by Krzysztof Golik, cut into pieces, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+- Planes on 30 December 2026, only airline flights: data from [adsb.fi](https://adsb.fi), map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - "Landing Rockets" by Randall Munroe, [xkcd.com](https://xkcd.com), [CC BY-NC 2.5](https://creativecommons.org/licenses/by-nc/2.5/)
 - "Portret van een vrouw, waarschijnlijk Maria Trip" by Rembrandt van Rijn, 1639, Rijksmuseum, public domain
