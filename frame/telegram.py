@@ -104,7 +104,8 @@ class Family(Source):
             wait = 0
             try:
                 self.name = self.name or clean(self.call("getMe")["username"], 40)
-                for update in self.call("getUpdates", 65, offset=self.book["next"], limit=20, timeout=50, allowed_updates=["message"]):
+                patience = 0 if self.trouble else 50  # after trouble: hear at once that it works again
+                for update in self.call("getUpdates", 65, offset=self.book["next"], limit=20, timeout=patience, allowed_updates=["message"]):
                     self.take(update)
                 failed, self.trouble = 0, ""
                 continue

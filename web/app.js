@@ -93,6 +93,7 @@ function showState({ asked = posts, ...s }) {
   seconds = s.seconds;
   $("#seconds").textContent = duration(seconds);
   $("#pause").textContent = paused ? t.play : t.pause;
+  $("#pause").dataset.icon = paused ? "play" : "pause";
   $("#pause").classList.toggle("on", paused);
   $("#place").textContent = s.place;
   drawPick(s);
@@ -163,6 +164,7 @@ function showState({ asked = posts, ...s }) {
   drawDelete();
   $("#zoom-in").hidden = !photos && view !== "comics";
   $("#view").textContent = photos ? t.clock : t.showPhotos;
+  $("#view").dataset.icon = photos ? "weather-partly-cloudy" : "image";
 }
 
 /* ---- photos ---- */
@@ -648,6 +650,7 @@ function enlargeComic(large) { // full width, to drag up and down
   $("#comics").classList.toggle("large", large);
   $("#comics .strip").scrollTop = 0;
   $("#zoom-in").textContent = large ? t.wholeComic : t.zoom;
+  $("#zoom-in").dataset.icon = large ? "magnify-minus-outline" : "magnify-plus-outline";
 }
 
 function turn(by) {
@@ -891,6 +894,7 @@ let noticeTimer, noticeOpens = "", told = new Set(), expel = "", newest = 0;
 function notice(text, opens, wait = 60000) { // `opens`: the panel, or the number of the photo
   noticeOpens = opens;
   $("#notice").textContent = text;
+  $("#notice").dataset.icon = opens === "family" ? "account-check" : "camera";
   $("#notice").hidden = false;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => { $("#notice").hidden = true; }, wait);
@@ -919,6 +923,7 @@ function drawFamily(before) {
         const b = document.createElement("button");
         b.dataset[key] = p.id;
         b.textContent = text;
+        b.dataset.icon = key === "allow" ? "account-check" : p.asks ? "account-cancel" : "account-remove";
         if (style) b.className = style;
         return b;
       };

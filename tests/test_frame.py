@@ -527,6 +527,23 @@ class FamilyPhotos(unittest.TestCase):
         self.send(**self.PHOTO)
         self.assertEqual(files(), ["4.jpg"])  # numbers are not used again
 
+    def test_trouble_is_over_at_once(self):
+        asked, stop = [], threading.Event()
+
+        def call(method, patience=20, /, **values):
+            if method == "getMe":
+                return {"username": "bot"}
+            asked.append((values["timeout"], self.f.trouble))
+            if len(asked) == 1:
+                raise OSError
+            if len(asked) == 3:
+                stop.set()
+            return []
+        self.f.call = call
+        with mock.patch.object(stop, "wait"):
+            self.f.poll(stop)
+        self.assertEqual(asked, [(50, ""), (0, "not reachable"), (50, "")])
+
     def test_groups_and_floods(self):
         self.send(chat={"type": "group"})
         for person in range(20, 40):

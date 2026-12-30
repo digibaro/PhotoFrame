@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>PhotoFrame</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="icons.css">
 </head>
 <body>
 <svg width="0" height="0" class="defs">
@@ -50,7 +51,7 @@
   <div id="article" hidden>
     <div class="story"><img id="story-picture" alt=""><div><h2 id="story-title"></h2><p id="story-note"></p></div></div>
     <p id="story-text"></p>
-    <button id="story-done" class="low" data-t="done"></button>
+    <button id="story-done" class="low" data-t="done" data-icon="check"></button>
   </div>
 </div>
 
@@ -86,7 +87,7 @@
   <p class="wait"></p>
   <p class="credit"></p>
   <p id="earth-time"></p>
-  <button id="earth-area" class="low"></button>
+  <button id="earth-area" data-icon="earth" class="low"></button>
 </div>
 
 <div id="art" class="view wide" hidden>
@@ -102,56 +103,56 @@
 </div>
 
 <div id="dots" hidden></div>
-<button id="notice" hidden></button>
+<button id="notice" data-icon="camera" hidden></button>
 
 <div id="controls" class="panel" hidden>
   <div class="row">
-    <button data-open="pictures" data-t="pictures"></button>
-    <button id="choose-folder" data-t="folder"></button>
-    <button id="view"></button>
-    <button data-pick="seconds"><span data-t="every"></span> <span id="seconds"></span></button>
+    <button data-open="pictures" data-icon="image-multiple" data-t="pictures"></button>
+    <button id="choose-folder" data-icon="folder-open" data-t="folder"></button>
+    <button id="view" data-icon="weather-partly-cloudy"></button>
+    <button data-pick="seconds" data-icon="timer-outline"><span data-t="every"></span> <span id="seconds"></span></button>
   </div>
   <div class="row" id="photo-buttons">
-    <button id="previous" data-t="previous"></button>
-    <button id="pause"></button>
-    <button id="zoom-in" data-t="zoom"></button>
-    <button id="delete" hidden></button>
-    <button id="next" data-t="next"></button>
+    <button id="previous" data-icon="chevron-left" data-t="previous"></button>
+    <button id="pause" data-icon="pause"></button>
+    <button id="zoom-in" data-icon="magnify-plus-outline" data-t="zoom"></button>
+    <button id="delete" data-icon="delete" hidden></button>
+    <button id="next" data-icon="chevron-right" data-t="next"></button>
   </div>
   <div class="row">
-    <button id="over"><span data-t="overlay"></span><small></small></button>
-    <button id="captions"><span data-t="caption"></span><small></small></button>
-    <button data-open="settings" data-t="settings"></button>
-    <button data-open="power" data-t="power"></button>
+    <button id="over" data-icon="clock-outline"><span data-t="overlay"></span><small></small></button>
+    <button id="captions" data-icon="subtitles-outline"><span data-t="caption"></span><small></small></button>
+    <button data-open="settings" data-t="settings" data-icon="cog"></button>
+    <button data-open="power" data-t="power" data-icon="power"></button>
   </div>
 </div>
 
 <div id="pictures" class="panel solid" hidden>
   <div class="scroll">
-    <h2 data-t="internet"></h2><div class="grid" id="internet"></div>
-    <h2 data-t="share"></h2><div class="grid" id="samba"></div>
-    <h2 id="telegram-title">Telegram</h2><div class="grid" id="telegram"></div>
+    <h2 data-t="internet" data-icon="web"></h2><div class="grid" id="internet"></div>
+    <h2 data-t="share" data-icon="folder-network"></h2><div class="grid" id="samba"></div>
+    <h2 id="telegram-title" data-icon="send">Telegram</h2><div class="grid" id="telegram"></div>
     <p id="nothing" data-t="nothing" hidden></p>
   </div>
   <div class="row">
-    <button data-pick="order" id="to-order" class="low"><span data-t="order"></span><small id="order-name"></small></button>
-    <button id="remove-all" class="low" hidden></button>
-    <button id="remove" class="low" data-t="remove"></button>
-    <button data-open="controls" class="low" data-t="done"></button>
+    <button data-pick="order" id="to-order" data-icon="sort" class="low"><span data-t="order"></span><small id="order-name"></small></button>
+    <button id="remove-all" data-icon="delete-sweep" class="low" hidden></button>
+    <button id="remove" data-icon="folder-remove" class="low" data-t="remove"></button>
+    <button data-open="controls" class="low" data-t="done" data-icon="check"></button>
   </div>
 </div>
 
 <div id="explorer" class="panel solid" hidden>
   <div class="where"><div class="path"><b id="where"></b><span id="count"></span><span id="hint"></span></div>
-    <button id="deep" class="low"><span data-t="subfolders"></span><small></small></button></div>
+    <button id="deep" data-icon="file-tree" class="low"><span data-t="subfolders"></span><small></small></button></div>
   <div id="folders"></div>
   <div class="row tight">
-    <button id="up" class="low" data-t="up"></button>
+    <button id="up" data-icon="arrow-up" class="low" data-t="up"></button>
     <button id="page-back" class="low small">◀</button>
     <span id="page"></span>
     <button id="page-on" class="low small">▶</button>
-    <button id="show-folder" class="low main" data-t="showFolder"></button>
-    <button data-open="controls" class="low" data-t="cancel"></button>
+    <button id="show-folder" data-icon="check" class="low main" data-t="showFolder"></button>
+    <button data-open="controls" class="low" data-t="cancel" data-icon="close"></button>
   </div>
 </div>
 
@@ -160,25 +161,25 @@
   <div class="grid" id="choices"></div>
   <p id="pick-note"></p>
   <div class="row">
-    <button id="restart-order" class="low" data-t="restartOrder"></button>
-    <button id="pick-done" class="low" data-t="done"></button>
+    <button id="restart-order" data-icon="skip-backward" class="low" data-t="restartOrder"></button>
+    <button id="pick-done" class="low" data-t="done" data-icon="check"></button>
   </div>
 </div>
 
 <div id="settings" class="panel solid" hidden>
   <h2 data-t="settings"></h2>
   <div class="grid three">
-    <button data-open="screen"><span data-t="screen"></span><small id="v-screen"></small></button>
-    <button data-pick="order"><span data-t="order"></span><small id="v-order"></small></button>
-    <button data-pick="fit"><span data-t="fit"></span><small id="v-fit"></small></button>
-    <button data-pick="transition"><span data-t="transition"></span><small id="v-transition"></small></button>
-    <button data-pick="store"><span data-t="store"></span><small id="v-store"></small></button>
-    <button data-open="sun"><span data-t="sun"></span><small id="v-sun"></small></button>
-    <button id="to-status"><span data-t="status"></span><small id="v-status"></small></button>
-    <button data-open="family"><span data-t="family"></span><small id="v-family"></small></button>
-    <button id="language"><span data-t="language"></span><small data-t="languageName"></small></button>
+    <button data-open="screen" data-icon="brightness-6"><span data-t="screen"></span><small id="v-screen"></small></button>
+    <button data-pick="order" data-icon="sort"><span data-t="order"></span><small id="v-order"></small></button>
+    <button data-pick="fit" data-icon="fit-to-screen-outline"><span data-t="fit"></span><small id="v-fit"></small></button>
+    <button data-pick="transition" data-icon="transition"><span data-t="transition"></span><small id="v-transition"></small></button>
+    <button data-pick="store" data-icon="download"><span data-t="store"></span><small id="v-store"></small></button>
+    <button data-open="sun" data-icon="weather-sunset"><span data-t="sun"></span><small id="v-sun"></small></button>
+    <button id="to-status" data-icon="information-outline"><span data-t="status"></span><small id="v-status"></small></button>
+    <button data-open="family" data-icon="send"><span data-t="family"></span><small id="v-family"></small></button>
+    <button id="language" data-icon="translate"><span data-t="language"></span><small data-t="languageName"></small></button>
   </div>
-  <button data-open="controls" class="low" data-t="done"></button>
+  <button data-open="controls" class="low" data-t="done" data-icon="check"></button>
 </div>
 
 <div id="screen" class="panel solid" hidden>
@@ -191,7 +192,7 @@
     <button data-step="night_from" data-by="-30">−</button><span class="value" id="n-night_from"></span><button data-step="night_from" data-by="30">+</button>
     <b data-t="to" class="short"></b>
     <button data-step="night_to" data-by="-30">−</button><span class="value" id="n-night_to"></span><button data-step="night_to" data-by="30">+</button></div>
-  <button data-open="settings" class="low" data-t="done"></button>
+  <button data-open="settings" class="low" data-t="done" data-icon="check"></button>
 </div>
 
 <div id="sun" class="panel solid" hidden>
@@ -199,7 +200,7 @@
   <div class="line" id="evening"><b data-t="evening"></b>
     <button data-step="evening" data-by="-10">−</button><span class="value" id="n-evening"></span><button data-step="evening" data-by="10">+</button></div>
   <p id="sun-note"></p>
-  <button data-open="settings" class="low" data-t="done"></button>
+  <button data-open="settings" class="low" data-t="done" data-icon="check"></button>
 </div>
 
 <div id="family" class="panel solid" hidden>
@@ -207,26 +208,26 @@
   <p id="family-note"></p>
   <div class="scroll" id="people"></div>
   <div class="row">
-    <button id="clear" class="low"></button>
-    <button data-open="settings" class="low" data-t="done"></button>
+    <button id="clear" data-icon="delete-sweep" class="low"></button>
+    <button data-open="settings" class="low" data-t="done" data-icon="check"></button>
   </div>
 </div>
 
 <div id="places" class="panel solid" hidden>
   <h2 data-t="placeTitle"></h2>
   <div class="grid dense" id="towns"></div>
-  <button id="places-done" class="low" data-t="done"></button>
+  <button id="places-done" class="low" data-t="done" data-icon="check"></button>
 </div>
 
 <div id="power" class="panel solid" hidden>
   <h2 data-t="power"></h2>
   <div class="row">
-    <button data-power="close"><span data-t="close"></span><small></small></button>
-    <button data-power="reboot"><span data-t="restart"></span><small></small></button>
-    <button data-power="poweroff"><span data-t="shutdown"></span><small></small></button>
+    <button data-power="close" data-icon="close"><span data-t="close"></span><small></small></button>
+    <button data-power="reboot" data-icon="restart"><span data-t="restart"></span><small></small></button>
+    <button data-power="poweroff" data-icon="power"><span data-t="shutdown"></span><small></small></button>
   </div>
   <p id="power-note"></p>
-  <button data-open="controls" class="low" data-t="cancel"></button>
+  <button data-open="controls" class="low" data-t="cancel" data-icon="close"></button>
 </div>
 
 <div id="zoom" hidden>

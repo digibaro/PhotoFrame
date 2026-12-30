@@ -66,6 +66,7 @@ tools/add_icon.sh                       # optional: icon on the desktop and in t
   launches from [The Space Devs](https://thespacedevs.com), the orbit of the ISS from [CelesTrak](https://celestrak.org)
 - Earth: Meteosat, © [EUMETSAT](https://www.eumetsat.int), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) by its [data policy](https://www.eumetsat.int/legal-framework/data-policy)
 - Stars and constellations: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, [BSD licence](frame/stars.LICENSE)
+- Icons: [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, [Apache License 2.0](web/icons.LICENSE)
 - Art: [Rijksmuseum](https://www.rijksmuseum.nl) and [The Met](https://www.metmuseum.org), works in the public domain;
   quotes from [Wikiquote](https://en.wikiquote.org), CC BY-SA 4.0
 - Comics: the feeds you choose; [Work Chronicles](https://workchronicles.com) and [xkcd](https://xkcd.com) (CC BY-NC 2.5) by default

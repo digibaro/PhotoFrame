@@ -30,7 +30,7 @@ from .weather import DEFAULT, Weather, places
 
 BASE = Path(__file__).resolve().parent.parent
 WEB = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-       "/style.css": ("style.css", "text/css"), "/texts.js": ("texts.js", "text/javascript")}
+       "/style.css": ("style.css", "text/css"), "/icons.css": ("icons.css", "text/css"), "/texts.js": ("texts.js", "text/javascript")}
 
 
 def load_config(path=None):
