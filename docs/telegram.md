@@ -35,6 +35,7 @@ Check the name before you tap Allow: anybody can find a bot, and everybody choos
 ## Good to know
 
 - The photos pass through Telegram, and stay in the chat of the sender. Bot chats are not end-to-end encrypted.
+- Delete one photo with **Delete** in the menu while it is shown, or all with **Delete all** under **Receive photos**. They stay in the chat of the sender.
 - The Pi keeps the last 500 photos in `data/family/`, not encrypted and without the place where they were taken. `most` under `[telegram]` in
   `config.toml` changes the number.
 - When the Pi is off, Telegram keeps new messages for 24 hours.

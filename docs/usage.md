@@ -25,6 +25,7 @@ Which screens there are, and their order, is set in [config.toml](configuration.
 | Zoom in (Inzoomen) | See below |
 | Clock (Klok) | Time and date in the corner of the photos |
 | Caption (Bijschrift) | Description, date, place and folder; for internet pictures title, maker and licence |
+| Delete (Verwijderen) | Only while a photo from Telegram is shown: deletes it from the Pi. Tap twice |
 | Settings (Instellingen) | See below |
 | Power (Aan / uit) | Close PhotoFrame, restart or shut down the Pi. Tap twice to confirm |
 
@@ -103,7 +104,7 @@ Closer to 0 is stronger. It is measured again every 10 seconds.
 | Transition (Overgang) | Fade, slide, slow zoom or none |
 | Offline photos (Offline foto's) | Keep 0, 100, 300 or 1000 photos on the Pi for when the share is away. They are not encrypted |
 | Follow the sun (Volg de zon) | Goes gradually to the evening brightness around sunset, and back around sunrise. The night hours go first |
-| Receive photos (Foto's ontvangen) | Who can send photos with Telegram; allow, refuse or remove people |
+| Receive photos (Foto's ontvangen) | Who can send photos with Telegram; allow, refuse or remove people. **Delete all** (Alles wissen) deletes all received photos; the people can still send |
 | Status | Connections, Wi-Fi channel and signal, temperature, power supply, free space and version |
 | Language (Taal) | Dutch or English |
 

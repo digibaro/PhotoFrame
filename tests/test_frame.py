@@ -510,6 +510,23 @@ class FamilyPhotos(unittest.TestCase):
         self.send(text="/undo")
         self.assertIsNone(self.f.report()["news"])
 
+    def test_delete_one_and_all(self):
+        self.send()
+        self.f.allow("7")
+        for _ in range(3):
+            self.send(**self.PHOTO)
+        files = lambda: sorted(p.name for p in Path(self.dir.name).glob("*.jpg"))
+        pool = Pool([self.f])
+        self.f.dropped = lambda: pool.forget_family(self.f)
+        pool.next(0)
+        self.assertTrue(self.f.delete("1"))
+        self.assertFalse(self.f.delete("1") or self.f.delete("../x"))
+        self.assertEqual((files(), list(pool.shown)), (["2.jpg", "3.jpg"], []))
+        self.f.clear()
+        self.assertEqual((files(), list(self.f.book["people"]), self.f.status), ([], ["7"], "no photos yet"))
+        self.send(**self.PHOTO)
+        self.assertEqual(files(), ["4.jpg"])  # numbers are not used again
+
     def test_groups_and_floods(self):
         self.send(chat={"type": "group"})
         for person in range(20, 40):

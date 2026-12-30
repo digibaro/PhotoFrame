@@ -155,6 +155,7 @@ function showState({ asked = posts, ...s }) {
   $("#captions small").textContent = s.captions ? t.on : t.off;
   $("#photo-buttons").hidden = !photos && !GALLERIES.includes(view);
   $("#pause").hidden = !photos;
+  drawDelete();
   $("#zoom-in").hidden = !photos && view !== "comics";
   $("#view").textContent = photos ? t.clock : t.showPhotos;
 }
@@ -185,6 +186,7 @@ async function go(direction) {
       group = s.picture.group;
       info = s.picture.info;
       $("#caption").textContent = caption(info);
+      drawDelete();
       $("#message").textContent = "";
     } else if (direction === "next") {
       wait = 2; // the first pictures are still being fetched
@@ -231,7 +233,23 @@ function change(old, next, backwards) {
   } else next.animate([{ opacity: 0 }, { opacity: 1 }], time).onfinish = finish;
 }
 
-let info = null;
+let info = null, doomed = 0; // the photo that a second tap deletes; never another one that came meanwhile
+function drawDelete() {
+  const id = view === "photos" && $("#zoom").hidden ? info?.photo ?? 0 : 0;
+  if (doomed !== id) doomed = 0;
+  $("#delete").hidden = !id;
+  $("#delete").textContent = doomed ? t.sure : t.remove1;
+  $("#delete").classList.toggle("sure", !!doomed);
+}
+
+function takeOff() { // a deleted photo leaves the screen at once
+  for (const l of layers) l.classList.remove("on");
+  $("#caption").textContent = group = "";
+  info = null;
+  drawDelete();
+  go("next");
+}
+
 function caption(i) {
   if (!i) return "";
   const parts = [i.by ? t.sentBy(i.by) : "", i.caption, i.text];
@@ -877,6 +895,10 @@ function drawFamily(before) {
   const f = state.family;
   $("#v-family").textContent = !f ? t.familyNone : f.trouble ? name(f.trouble) : t.familyCount(f.people.length, f.waiting.length);
   $("#family-note").textContent = !f ? t.familyOff : f.trouble ? name(f.trouble) : f.bot ? t.familyHow(f.bot) : t.checking;
+  const sent = f ? f.people.reduce((n, p) => n + p.photos, 0) : 0;
+  $("#clear").hidden = !sent;
+  $("#clear").textContent = expel === "all" ? t.clearSure(sent) : t.clearAll;
+  $("#clear").classList.toggle("sure", expel === "all");
   const list = f ? [...f.waiting.map((p) => ({ ...p, asks: true })), ...f.people] : [];
   const now = JSON.stringify([t.locale, expel, list]);
   if ($("#people").dataset.shown !== now) { // else a button could be replaced while it is touched
@@ -1011,6 +1033,7 @@ function open(id) {
   if (id !== "pictures") removing = false;
   if (id !== "power") askSure("");
   if (id !== "family") expel = "";
+  if (id !== "controls") doomed = 0;
   for (const p of panels) p.hidden = p.id !== id;
   clearTimeout(hideTimer);
   if (id) hideTimer = setTimeout(() => open(""), id === "controls" ? 15000 : id === "explorer" ? 90000 : 30000);
@@ -1110,6 +1133,18 @@ async function press(b) {
     expel = sureNow ? "" : d.deny;
     showState(sureNow ? await post("deny", d.deny) : state);
     if (sureNow && view === "photos" && state.groups.find((g) => g.id === group)?.kind === "family") go("next");
+  } else if (b.id === "delete") {
+    const id = info?.photo;
+    if (!id) return;
+    if (doomed !== id) { doomed = id; return drawDelete(); }
+    doomed = 0;
+    showState(await post("delete", id));
+    if (info?.photo === id) takeOff();
+  } else if (b.id === "clear") {
+    const sureNow = expel === "all";
+    expel = sureNow ? "" : "all";
+    showState(sureNow ? await post("clear", 1) : state);
+    if (sureNow && info?.photo) takeOff();
   } else if (b.id === "notice") {
     b.hidden = true;
     if (noticeOpens === "family") open("family");

@@ -267,6 +267,18 @@ class Family(Source):
             self.fresh = deque(i for i in self.fresh if i != self.wanted)
             return True
 
+    def delete(self, id_):
+        with self.lock:
+            if not self.has(id_):
+                return False
+            self.drop([int(id_)])
+            return True
+
+    def clear(self):
+        """All photos away; the people stay."""
+        with self.lock:
+            self.drop([p["id"] for p in self.book["photos"]])
+
     def original(self, key):
         return self.file(key).read_bytes()
 
