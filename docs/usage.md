@@ -4,11 +4,11 @@ Names are given as on the English screen, with the Dutch name in brackets.
 
 ## Screens
 
-Swipe between nine screens. PhotoFrame always starts with the photos.
+Swipe between eleven screens. PhotoFrame always starts with the photos.
 
-| Clock and weather | **Photos** | Space | Stars | Earth | Comics | Art | News | Status |
-|---|---|---|---|---|---|---|---|---|
-| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x | left 6x | left 7x |
+| Clock and weather | **Photos** | Space | Stars | Earth | Planes | Comics | Art | Games | News | Status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x | left 6x | left 7x | left 8x | left 9x |
 
 Which screens there are, and their order, is set in [config.toml](configuration.md). Dots at the bottom show where you are. Tap a screen for the menu; the news has a
 **Menu** button. The menu closes by itself after 15 seconds.
@@ -28,7 +28,7 @@ Which screens there are, and their order, is set in [config.toml](configuration.
 | Caption (Bijschrift) | Description, date, place and folder; for internet pictures title, maker and licence |
 | Delete (Verwijderen) | Only while a photo from Telegram is shown: deletes it from the Pi. Tap twice |
 | Settings (Instellingen) | See below |
-| Power (Aan / uit) | Close PhotoFrame, restart or shut down the Pi. Tap twice to confirm |
+| Power (Aan / uit) | Close PhotoFrame, restart or shut down the Pi (tap twice to confirm), or [update](#update) PhotoFrame |
 
 After a shutdown, unplug and replug the power to start the Pi again.
 
@@ -44,6 +44,12 @@ After a shutdown, unplug and replug the power to start the Pi again.
 
 The slideshow pauses. Use **-** and **+** (up to 8 times) and drag the photo. PhotoFrame reads the original again for
 more detail, which takes some seconds on slow Wi-Fi. **Done** continues; so do 3 minutes without a touch.
+
+## Weather
+
+Under the weather of now: the air quality by the European index, and today's pollen with the kind that is highest. Both turn
+orange when they are poor or high. Pollen levels follow the thresholds of MeteoSwiss for the average of the day. The
+forecast knows alder, birch, grass, mugwort and ragweed, only in Europe and in their season.
 
 ## News
 
@@ -69,6 +75,30 @@ On the right: the moon and its phase, and where the planets are or when they ris
 The past 12 hours from the Meteosat satellite, a picture every 20 minutes. The newest one stays for 3 seconds. The button switches
 between Europe and the whole earth. The red circle is the town of the weather. At night you see city lights and
 clouds; low clouds and fog are blue. The newest picture is 15 to 40 minutes old.
+
+## Planes
+
+The planes within about 75 km of the town of the weather, renewed every 10 seconds. Orange ones fly below 3000 metres. The box shows the
+nearest plane, or for a minute the one you tap: airline, from and to, height and speed. The route belongs to the flight number
+and comes from a list made by volunteers, so it can be missing or wrong. Planes on the ground are left out, and some
+planes do not send their position.
+
+## Games
+
+- **Photo quiz** (Fotoquiz): 10 questions about the year or the place of your own photos. It uses photos that have a date or a
+  place in them, from the share folders that are on
+- **Sliding puzzle** (Schuifpuzzel): with the photo that was on the screen. Tap a piece next to the hole; a piece further away in the same row or
+  column moves the ones between along. **Example** shows the whole photo
+- **Memory**: 6 pairs, or 10 on **Hard**. The puzzle has 9 or 16 fields
+
+A game stays as it was when you swipe to another screen. The photos are read apart from the slideshow, which does not skip any.
+
+## Update
+
+**Power**, **Update** looks for a newer version and shows what is new. Tap **Install** to get it; PhotoFrame then starts again by itself.
+The new version is tried first, and when it does not start the old one stays. Your settings and photos are not touched.
+It works when PhotoFrame was cloned with git, and not when its own files were changed.
+New screens are not added to your own `screens` line in [config.toml](configuration.md).
 
 ## Photos from family
 
@@ -105,7 +135,7 @@ Closer to 0 is stronger. It is measured again every 10 seconds.
 | Transition (Overgang) | Fade, slide, slow zoom or none |
 | Offline photos (Offline foto's) | Keep 0, 100, 300 or 1000 photos on the Pi for when the share is away. They are not encrypted |
 | Follow the sun (Volg de zon) | Goes gradually to the evening brightness around sunset, and back around sunrise. The night hours go first |
-| Receive photos (Foto's ontvangen) | Who can send photos with Telegram; allow, refuse or remove people. **Delete all** (Alles wissen) deletes all received photos; the people can still send |
+| Receive photos (Foto's ontvangen) | Who can send photos with Telegram; allow, refuse or remove people, and let somebody [control the frame](telegram.md#control-with-the-phone) with the phone. **Delete all** (Alles wissen) deletes all received photos; the people can still send |
 | Status | Connections, Wi-Fi channel and signal, temperature, power supply, free space and version |
 | Language (Taal) | Dutch or English |
 

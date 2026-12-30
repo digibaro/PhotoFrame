@@ -3,6 +3,7 @@ import io
 import json
 import os
 import socket
+import subprocess
 import tempfile
 import threading
 import time
@@ -16,16 +17,20 @@ from frame import weather
 from frame.__main__ import Folders, Pool, load_config
 from frame.earth import FRAMES, STEP, Earth
 from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, orbit, read_quote
+from frame.games import Games
 from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
 from frame.iss import look, passes, satellite
 from frame.memory import Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
+from frame.planes import Planes, on_map, simplify
+from frame.remote import Remote
 from frame.screen import Screen
 from frame.status import reachable, read_wifi, status
 from frame.sky import DATA, DARK, Spot, full_moon, moon, rises, sky_map
 from frame.sun import daylight, sun_times
 from frame.sources import Samba, clean
-from frame.telegram import Family, Refused
+from frame.telegram import KEYS, Family, Refused
+from frame.update import Update
 
 
 def picture(w, h, kind="JPEG", mode="RGB", exif=None):
@@ -585,6 +590,214 @@ class FamilyPhotos(unittest.TestCase):
         self.assertNotIn("SECRET", str(Refused(401)) + (Path(self.dir.name) / "family.json").read_text())
 
 
+class PhoneControl(unittest.TestCase):
+    family, send = FamilyPhotos.family, FamilyPhotos.send
+
+    def call(self, *args, **values):
+        return {}
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.photo, self.number = b"", 0
+        self.f = self.family()
+        self.f.screens, self.wishes, self.markup = ["clock", "photos", "planes"], [], []
+        self.f.remote = self.wishes.append
+        self.f.call = lambda method, patience=20, /, **v: self.markup.append(v.get("reply_markup")) or {}
+        self.f.book["people"] = {i: {"name": "x", "user": "", "language": "nl"} for i in ("7", "8")}
+
+    def wait(self, n):
+        for _ in range(200):
+            if len(self.markup) >= n:
+                return
+            time.sleep(0.01)
+
+    def test_control(self):
+        now = int(time.time())
+        self.send(text="Vliegtuigen", date=now)
+        self.assertEqual(self.wishes, [])  # not without permission
+        self.assertFalse(self.f.control("99"))
+        self.assertTrue(self.f.control("7"))
+        self.wait(2)
+        self.assertIn("Vliegtuigen", sum(self.markup[-1]["keyboard"], []))
+        for text in ("Vliegtuigen", "Volgende ⏩", "pauze", "Foto's"):
+            self.send(text=text, date=now)
+        self.assertEqual(self.wishes, ["planes", "next", "pause", "photos"])
+        self.send(text="Nieuws", date=now)  # that screen is left out
+        self.send(text="Terug", date=now - 3600)  # sent while the Pi was off
+        self.send(8, text="Terug", date=now)  # somebody else
+        self.assertEqual(len(self.wishes), 4)
+        self.assertEqual([p["control"] for p in self.f.report()["people"]], [True, False])
+        self.assertTrue(self.family().book["people"]["7"]["control"])  # kept
+        self.f.control("7")
+        self.send(text="Terug", date=now)
+        self.assertEqual(len(self.wishes), 4)
+
+    def test_keys_differ(self):
+        self.assertEqual(KEYS["nl"].keys(), KEYS["en"].keys())
+        for keys in KEYS.values():
+            self.assertEqual(len(set(keys.values())), len(keys))
+
+    def test_passing_on(self):
+        r = Remote()
+        r.send("next")
+        self.assertEqual(r.wait(-1), {"id": 1, "wish": ""})  # a page that just started
+        threading.Timer(0.05, r.send, ["pause"]).start()
+        self.assertEqual(r.wait(1, 5), {"id": 2, "wish": "pause"})
+        self.assertEqual(r.wait(2, 0.01), {"id": 2, "wish": ""})
+        r.when -= 60
+        self.assertEqual(r.wait(1, 0.01)["wish"], "")  # too late
+
+
+class PlanesNearby(unittest.TestCase):
+    SPOT = [52.09, 5.12]
+
+    def test_strange_answers(self):
+        good = {"hex": "abc", "flight": "KLM12  ", "desc": "<b>BOEING", "lat": 52.2, "lon": 5.1, "alt_baro": 10000, "gs": 400, "track": 90, "seen_pos": 1}
+        raw = {"ac": [{**good, "lat": 53}, good, {**good, "alt_baro": "ground"}, {**good, "lat": "x"}, {"hex": "1"}, {**good, "flight": "<i>", "r": None, "gs": None, "track": "n"}]}
+        found = simplify(raw, self.SPOT)
+        self.assertEqual([p["flight"] for p in found], ["KLM12", "", "KLM12"])
+        self.assertEqual((found[0]["height"], found[0]["speed"], found[0]["type"]), (3048, 741, "BOEING"))
+        self.assertAlmostEqual(found[0]["km"], 12.3, delta=0.2)
+        self.assertEqual(simplify({}, self.SPOT), [])
+
+    def test_only_flights_on_the_map(self):
+        p = Planes({"Utrecht": self.SPOT}, tempfile.mkdtemp())
+        p.planes = [{"flight": "KLM12"}]
+        answer = {"response": {"flightroute": {"origin": {"municipality": "Rome"}, "destination": {"name": "Schiphol"}, "airline": None}}}
+        with mock.patch("frame.planes.download", return_value=json.dumps(answer).encode()) as get:
+            self.assertEqual(p.route("KLM99"), {})
+            self.assertEqual(p.route("../x"), {})
+            self.assertEqual(get.call_count, 0)
+            self.assertEqual(p.route("KLM12"), {"from": "Rome", "to": "Schiphol", "airline": ""})
+            p.route("KLM12")
+            self.assertEqual(get.call_count, 1)
+
+    def test_map_is_kept(self):
+        p = Planes({"Utrecht": self.SPOT}, tempfile.mkdtemp())
+        with mock.patch("frame.planes.download", return_value=picture(256, 256, "PNG")) as get:
+            body = p.map("Utrecht")
+            asked = get.call_count
+            self.assertEqual(Image.open(io.BytesIO(body)).size, (800, 480))
+            self.assertLessEqual(asked, 15)
+            self.assertEqual(p.map("Utrecht"), body)
+            self.assertEqual(get.call_count, asked)
+            self.assertNotEqual(get.call_args.args[2]["User-Agent"], "PhotoFrame/0.1")
+        self.assertEqual([round(n) for n in on_map(0, 0)], [65536, 65536])
+
+
+class GamePhotos(unittest.TestCase):
+    def setUp(self):
+        self.pool = Pool([])
+        self.g = Games(self.pool, {"width": 800, "height": 480})
+        self.g.wake = lambda: None
+        self.base, _ = prepare(picture(900, 600), 800, 480)
+
+    def stock(self, *infos):
+        self.g.stock = [{"base": self.base, "info": i, "key": str(n), "group": "a"} for n, i in enumerate(infos)]
+
+    def test_quiz(self):
+        for _ in range(60):
+            self.stock({"taken": "", "town": ""}, {"taken": "2025-03-02", "town": "Rome", "country": "IT"})
+            q = self.g.get("quiz", 0, "nl")
+            texts = [o["text"] for o in q["options"]]
+            self.assertEqual(len(set(texts)), 4)
+            self.assertEqual(texts[q["answer"]], "2025" if q["ask"] == "year" else "Rome")
+            self.assertLessEqual(max(t for t in texts if t.isdecimal()) if q["ask"] == "year" else "", str(time.localtime().tm_year))
+            self.assertEqual(len(self.g.stock), 1)
+
+    def test_quiz_without_dates(self):
+        for _ in range(3):
+            self.stock(*[{}] * 12)
+            r = self.g.get("quiz", 0)
+        self.assertTrue(r["failed"] and not r["ready"])
+
+    def test_memory_and_puzzle(self):
+        self.stock(*[{}] * 7)
+        r = self.g.get("memory", 6)
+        self.assertEqual(len({p["id"] for p in r["photos"]}), 6)
+        self.assertFalse(self.g.get("memory", 6)["ready"])
+        pic = self.pool.add({"base": self.base, "info": {"text": "now"}, "group": "a"})
+        shown = self.g.get("puzzle", pic["id"])["photo"]
+        self.assertEqual(shown["info"]["text"], "now")
+        self.assertEqual(Image.open(io.BytesIO(self.g.picture(shown["id"], "board"))).size, (600, 440))
+        self.assertIsNone(self.g.picture(999, "board"))
+
+    def test_slideshow_does_not_skip(self):
+        class Folder:
+            kind, on, id, tree = "samba", True, "a", {"\\\\s\\f": (["1.jpg"], [], [0])}
+            original = staticmethod(lambda key: picture(900, 600))
+            describe = staticmethod(lambda info, details, key: info)
+        self.pool.sources = [Folder]
+        self.assertEqual(self.g.take()["info"], {"folder": "f"})
+        self.g.recent = [("a", "\\\\s\\f\\1.jpg")]
+        self.assertIsNone(self.g.take())
+
+
+class Updating(unittest.TestCase):
+    def git(self, folder, *args):
+        return subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def setUp(self):
+        self.top = Path(tempfile.mkdtemp())
+        self.theirs, self.mine = self.top / "theirs", self.top / "mine"
+        (self.theirs / "frame").mkdir(parents=True)
+        self.git(self.theirs, "init", "-q", "-b", "main")
+        (self.theirs / "requirements.txt").write_text("")
+        self.publish("2026.01.01", "def load_config(path): pass\n")
+        subprocess.run(["git", "clone", "-q", str(self.theirs), str(self.mine)], check=True)
+        self.u, self.restarted = Update(self.mine, "2026.01.01"), []
+        self.u.restart = lambda: self.restarted.append(1)
+
+    def publish(self, version, main):
+        (self.theirs / "frame/__init__.py").write_text(f'VERSION = "{version}"\n')
+        (self.theirs / "frame/__main__.py").write_text(main)
+        self.git(self.theirs, "add", ".")
+        self.git(self.theirs, "commit", "-q", "-m", f"{version}: <b>news")
+
+    def do(self, what):
+        self.u.now["busy"] = what
+        self.u.run(what)
+        return self.u.report()
+
+    def version(self):
+        return (self.mine / "frame/__init__.py").read_text()
+
+    def test_update(self):
+        r = self.do("check")
+        self.assertEqual((r["version"], r["problem"], r["checked"]), ("", "", True))
+        self.assertFalse(self.u.start("install"))  # nothing to install
+        self.publish("2026.01.02", "def load_config(path): pass\n")
+        r = self.do("check")
+        self.assertEqual((r["version"], r["news"]), ("2026.01.02", ["2026.01.02: news"]))
+        self.assertIn("01.01", self.version())  # looking changes nothing
+        self.assertEqual((self.do("install")["busy"], self.restarted), ("restart", [1]))
+        self.assertIn("01.02", self.version())
+
+    def test_broken_version_is_not_installed(self):
+        self.publish("2026.01.02", "import nothing_like_this\n")
+        self.do("check")
+        self.assertEqual(self.do("install")["problem"], "update failed")
+        self.assertIn("01.01", self.version())
+        self.assertEqual(self.restarted, [])
+
+    def test_own_changes_stay(self):
+        self.publish("2026.01.02", "def load_config(path): pass\n")
+        (self.mine / "requirements.txt").write_text("mine")
+        self.assertEqual(self.do("check")["problem"], "own changes")
+        self.git(self.mine, "commit", "-q", "-a", "-m", "mine")
+        self.assertEqual(self.do("check")["problem"], "own changes")
+        self.assertEqual((self.mine / "requirements.txt").read_text(), "mine")
+
+    def test_no_internet_and_no_git(self):
+        self.git(self.mine, "remote", "set-url", "origin", str(self.top / "gone"))
+        self.assertEqual(self.do("check")["problem"], "not reachable")
+        self.assertEqual(Update(self.top, "1").run("check"), None)
+        u = Update(self.top, "1")
+        u.run("check")
+        self.assertEqual(u.report()["problem"], "no git copy")
+
+
 class SpaceStation(unittest.TestCase):
     ORBIT = {"OBJECT_NAME": "ISS (ZARYA)", "OBJECT_ID": "1998-067A", "EPOCH": "2026-12-25T04:28:58.967040", "MEAN_MOTION": 15.499865,
              "ECCENTRICITY": 0.0006737, "INCLINATION": 51.6324, "RA_OF_ASC_NODE": 74.7365, "ARG_OF_PERICENTER": 165.0456,
@@ -941,6 +1154,14 @@ class Forecast(unittest.TestCase):
         self.assertTrue(r["failed"] and r["data"])
         with mock.patch.object(w, "fetch", side_effect=OSError("offline")):
             self.assertIsNone(self.wait(w, "Utrecht")["data"])  # never another town's weather
+
+    def test_air(self):
+        hours = lambda n: [n] * 24 + [999]  # only today counts
+        r = weather.air({"current": {"european_aqi": 61}, "hourly": {"birch_pollen": hours(70), "grass_pollen": hours(3), "alder_pollen": [None] * 24}})
+        self.assertEqual(r, {"air": 3, "pollen": 3, "kinds": ["birch"]})
+        self.assertEqual([weather.air({"current": {"european_aqi": n}})["air"] for n in (0, 20, 21, 100, 101, None)], [0, 0, 1, 4, 5, None])
+        self.assertEqual(weather.air({"hourly": {"grass_pollen": hours(0)}}), {"air": None, "pollen": 0, "kinds": []})
+        self.assertEqual(weather.air({}), {"air": None, "pollen": None, "kinds": []})
 
     def test_own_places_first(self):
         p = list(weather.places({"Dorp": [52.1, 5.3]}))

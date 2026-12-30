@@ -2,7 +2,7 @@
 
 A digital picture frame for a Raspberry Pi with a touchscreen. It shows your own photos from a
 Samba share and free pictures from Wikimedia Commons, and has screens for the weather, the news,
-space, the stars, the earth from a satellite, art, comics and the state of the Pi. Family can send photos to it. The screen texts are in Dutch (default) or English.
+space, the stars, the earth from a satellite, planes nearby, art, comics, games and the state of the Pi. Family can send photos to it. The screen texts are in Dutch (default) or English.
 
 ![A picture from Wikimedia Commons with the clock](docs/images/photo-clock.png)
 
@@ -24,11 +24,16 @@ space, the stars, the earth from a satellite, art, comics and the state of the P
 - **Internet pictures**: landscape, nature, animals and art, with maker and licence
 - **Captions** with description, date, place and folder; place names are looked up on the Pi itself
 - **Photos from family**, optional: people you allow send them with [Telegram](docs/telegram.md), and they appear at once
-- **Swipe** between weather, photos, space, stars, earth, comics, art, news and status, in the order you choose
+- **Swipe** between weather, photos, space, stars, earth, planes, comics, art, games, news and status, in the order you choose
+- **Weather** with a forecast, air quality and pollen
 - **Space**: recent telescope pictures, the next rocket launch, and when the ISS can be seen above your town
 - **Stars**: a map of the sky above your town tonight, with constellations, planets and the moon, calculated on the Pi
 - **Earth**: a film of the past 12 hours from the Meteosat satellite, of Europe or the whole earth
 - **Art**: every day a Dutch masterpiece and a work from the rest of the world, with the quote of the day; also of the past two weeks
+- **Planes** above your town, live on a map, with where they come from and go to
+- **Games** with your own photos: a quiz, a sliding puzzle and memory
+- **Control with the phone**, optional: for people you allow, through Telegram
+- **Update** from the screen
 - **Zoom in** on a photo, in more detail than the slideshow shows
 - **Screen** brightness by day, evening and night; it can follow the sun
 - **Offline photos**, optional, for when the share is away
@@ -60,7 +65,9 @@ tools/add_icon.sh                       # optional: icon on the desktop and in t
 ## Sources
 
 - Pictures: [Wikimedia Commons](https://commons.wikimedia.org), licence shown with each picture
-- Weather: [Open-Meteo.com](https://open-meteo.com), CC BY 4.0
+- Weather: [Open-Meteo.com](https://open-meteo.com), CC BY 4.0; air quality and pollen: CAMS ENSEMBLE data provider, through Open-Meteo
+- Planes: [adsb.fi](https://adsb.fi), for personal use; routes: [adsbdb.com](https://www.adsbdb.com), route data by David Taylor and Jim Mason;
+  map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - Place names: [GeoNames.org](https://www.geonames.org), CC BY 4.0
 - Space: [ESA/Hubble](https://esahubble.org), [ESA/Webb](https://esawebb.org) and [ESO](https://www.eso.org), CC BY 4.0;
   launches from [The Space Devs](https://thespacedevs.com), the orbit of the ISS from [CelesTrak](https://celestrak.org)

@@ -39,6 +39,7 @@
       <div id="now-temp"></div>
       <div id="now-text"></div>
       <div id="now-more"></div>
+      <div id="air"></div>
     </div>
   </div>
   <div id="days"></div>
@@ -88,6 +89,38 @@
   <p class="credit"></p>
   <p id="earth-time"></p>
   <button id="earth-area" data-icon="earth" class="low"></button>
+</div>
+
+<div id="planes" class="view wide" hidden>
+  <img alt="">
+  <div id="flying"></div>
+  <p class="wait"></p>
+  <div id="flight" hidden><b></b><span></span><span></span></div>
+  <p class="credit"></p>
+</div>
+
+<div id="games" class="view" hidden>
+  <div id="game-menu">
+    <h2 data-t="games"></h2>
+    <div class="row">
+      <button data-game="quiz" data-icon="help-circle"><span data-t="quiz"></span><small data-t="quizNote"></small></button>
+      <button data-game="puzzle" data-icon="puzzle"><span data-t="puzzle"></span><small data-t="puzzleNote"></small></button>
+      <button data-game="memory" data-icon="cards"><span data-t="memory"></span><small data-t="memoryNote"></small></button>
+    </div>
+    <div class="row"><button data-level="easy" class="low" data-t="easy"></button><button data-level="hard" class="low" data-t="hard"></button></div>
+  </div>
+  <div id="quiz" class="game" hidden>
+    <img alt="">
+    <p class="score"></p>
+    <div class="ask"><h2></h2><div class="row"></div></div>
+  </div>
+  <div id="puzzle" class="game" hidden><div class="board"></div></div>
+  <div id="memory" class="game" hidden><div class="board"></div></div>
+  <div id="game-side" hidden><h2></h2><p id="game-count"></p><p id="game-text"></p>
+    <button id="peek" class="low" data-icon="eye" data-t="peek"></button>
+    <button id="game-new" class="low" data-icon="shuffle-variant" data-t="newGame"></button>
+    <button id="game-stop" class="low" data-icon="close" data-t="stopGame"></button></div>
+  <p class="wait"></p>
 </div>
 
 <div id="art" class="view wide" hidden>
@@ -226,6 +259,7 @@
     <button data-power="close" data-icon="close"><span data-t="close"></span><small></small></button>
     <button data-power="reboot" data-icon="restart"><span data-t="restart"></span><small></small></button>
     <button data-power="poweroff" data-icon="power"><span data-t="shutdown"></span><small></small></button>
+    <button id="update" data-icon="update"><span></span><small></small></button>
   </div>
   <p id="power-note"></p>
   <button data-open="controls" class="low" data-t="cancel" data-icon="close"></button>

@@ -6,7 +6,7 @@ height = 480
 port = 8080              # only reachable from this Pi
 
 # The screens from left to right; leave out what you do not want. It starts with the photos.
-screens = ["clock", "photos", "space", "sky", "earth", "comics", "art", "news", "status"]
+screens = ["clock", "photos", "space", "sky", "earth", "planes", "comics", "art", "games", "news", "status"]
 
 [change_minutes]         # when the next one comes by itself; 0 = never, only with the buttons
 space = 2

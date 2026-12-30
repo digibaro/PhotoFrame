@@ -208,3 +208,57 @@ button.on, button.main { border-color: #fff; background: #1f5fa8; }
 #over-weather svg { width: 68px; height: 68px; filter: drop-shadow(0 0 4px rgb(0 0 0 / .8)); }
 #toggles { gap: 14px; }
 #toggles button { font-size: 20px; }
+.current #now-icon { width: 78px; height: 78px; }
+#air { margin-top: 3px; font-size: 16px; color: #a8e6a3; white-space: pre-line; }
+#air.bad { color: #ffb347; }
+
+#planes { background: #0b1420; }
+#planes > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+#planes > .credit { left: auto; right: 0; }
+#flying { position: absolute; inset: 0; overflow: hidden; }
+#flying button { position: absolute; left: 0; top: 0; width: 48px; min-width: 0; height: 48px; min-height: 0; padding: 0; border: 0; background: none; color: #ffd76a; overflow: visible; }
+#flying i { display: block; width: 28px; height: 28px; margin: 10px; filter: drop-shadow(0 0 2px #000); }
+#flying i::before { display: block; width: 24px; height: 24px; margin: 0; zoom: 1.16; }
+#flying small { position: absolute; left: 50%; top: 38px; transform: translateX(-50%); margin: 0; font: 600 13px sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 5px #000; white-space: nowrap; }
+#flying .low-plane { color: #ff8a5c; }
+#flying .on { color: #6fd3ff; z-index: 1; }
+#flight { position: absolute; left: 16px; bottom: 26px; max-width: 520px; padding: 10px 16px; border-radius: 12px; background: rgb(8 14 24 / .88); }
+#flight b, #flight span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#flight b { font-size: 23px; color: #6fd3ff; }
+#flight span { margin-top: 3px; font-size: 19px; }
+#flight span:last-child { font-size: 16px; color: #c3ccd6; }
+
+#game-menu { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+#game-menu .row:nth-of-type(1) { flex: 1; }
+#game-menu [data-game] { height: 100%; font-size: 24px; }
+#game-menu [data-game]::before { zoom: 3; }
+#game-menu [data-game] small { font-size: 16px; }
+#game-menu[hidden], .game[hidden], #game-side[hidden] { display: none; }
+.game .board { position: absolute; left: 14px; top: 8px; width: 600px; height: 440px; }
+#game-side { position: absolute; right: 12px; top: 8px; width: 160px; height: 440px; display: flex; flex-direction: column; gap: 10px; }
+#game-side p { margin: 0; font-size: 20px; }
+#game-side #game-text { flex: 1; min-height: 0; overflow: hidden; font-size: 15px; color: #c3ccd6; overflow-wrap: anywhere; }
+#game-side button { flex: none; font-size: 18px; padding: 0 6px; }
+#puzzle .board { background-size: 0 0; border-radius: 8px; overflow: hidden; background-color: #1c2733; background-repeat: no-repeat; }
+#puzzle .board button { position: absolute; left: 0; top: 0; min-width: 0; min-height: 0; padding: 0; border: 1px solid #0b1016; border-radius: 6px; transition: transform .15s; }
+#puzzle .board.done, #puzzle .board.peek { background-size: 100% 100%; }
+#puzzle .board.done button, #puzzle .board.peek button { opacity: 0; }
+#memory .board { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 10px; }
+#memory .board.many { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+#memory .board button { min-width: 0; min-height: 0; padding: 0; overflow: hidden; background: linear-gradient(135deg, #ffb347, #ff5f6d 50%, #7b5cff); }
+#memory .board img { width: 100%; height: 100%; object-fit: cover; opacity: 0; display: block; transition: opacity .2s; }
+#memory .open img { opacity: 1; }
+#memory .found { border-color: #57c46b; }
+#games .wait { position: absolute; left: 0; right: 170px; top: 45%; margin: 0; padding: 0 30px; text-align: center; font-size: 24px; pointer-events: none; }
+#quiz { position: absolute; inset: 0; }
+#quiz img { position: absolute; inset: 0; width: 100%; height: 100%; }
+#quiz .score { position: absolute; left: 0; top: 0; max-width: 620px; margin: 0; padding: 6px 14px; background: rgb(0 0 0 / .65); font-size: 17px; }
+#quiz .ask { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 28px; background: rgb(0 0 0 / .65); }
+#quiz .ask h2 { margin: 0 0 8px; text-align: center; }
+#quiz .ask button { min-height: 72px; font-size: 20px; padding: 0 6px; }
+.right { background: #2c7a3f !important; border-color: #fff; }
+.full #game-side { width: auto; height: auto; top: 10px; }
+.full #game-side > :not(#game-stop) { display: none; }
+.full #game-stop { padding: 0 18px; }
+.person button { flex-basis: 158px; }
+#power-note { white-space: pre-line; }

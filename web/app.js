@@ -63,6 +63,8 @@ function setLanguage(language) {
   if (GALLERIES.includes(view)) drawGallery(view);
   drawSky();
   drawEarth();
+  drawPlanes();
+  drawGames();
 }
 
 const PICKS = {
@@ -466,12 +468,16 @@ function drawWeather() {
     note.textContent = weather?.failed ? t.weatherFailed : t.weatherWait;
     return;
   }
-  note.textContent = `${t.updated} ${clockTime(new Date(Date.now() - weather.age * 1000))} · Open-Meteo.com`;
+  note.textContent = `${t.updated} ${clockTime(new Date(Date.now() - weather.age * 1000))} · Open-Meteo.com${w.air ? " · CAMS ENSEMBLE" : ""}`;
   const [text, day, night] = weatherKind(w.now.code);
   $("#now-icon use").setAttribute("href", "#i-" + (w.now.day ? day : night));
   $("#now-temp").textContent = degrees(w.now.temp);
   $("#now-text").textContent = t.weather[text];
-  $("#now-more").textContent = `${t.feels} ${degrees(w.now.feels)} · ${t.wind} ${Math.round(w.now.wind)} km/${t === texts.nl ? "u" : "h"}`;
+  $("#now-more").textContent = `${t.feels} ${degrees(w.now.feels)} · ${t.wind} ${Math.round(w.now.wind)} km/${t.hour}`;
+  const a = w.air ?? {};
+  $("#air").textContent = [a.air != null ? `${t.air}: ${t.airs[a.air]}` : "",
+    a.pollen != null ? `${t.pollen}: ${t.pollens[a.pollen]}${a.kinds.length ? ` (${a.kinds.map((k) => t.pollenKinds[k]).join(", ")})` : ""}` : ""].filter(Boolean).join("\n");
+  $("#air").classList.toggle("bad", a.air >= 3 || a.pollen >= 3);
   w.days.forEach((d, i) => {
     const card = document.createElement("div");
     card.className = "day";
@@ -905,6 +911,341 @@ async function getEarth() {
   film.ask = setTimeout(getEarth, film.data && !film.data.busy ? 60000 : 3000);
 }
 
+/* ---- planes nearby ---- */
+
+const fly = { data: null, got: 0, timer: 0, tick: 0, picked: "", until: 0, routes: {}, map: "" };
+const mercator = ([lat, lon], zoom) => {
+  const size = 256 * 2 ** zoom, r = lat * Math.PI / 180;
+  return [(lon + 180) / 360 * size, (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * size];
+};
+
+function planePlace(p, seconds) { // where it is now, from its speed and direction
+  const km = (p.speed ?? 0) * Math.min(seconds, 60) / 3600, way = (p.way ?? 0) * Math.PI / 180;
+  return [p.lat + km * Math.cos(way) / 111.2, p.lon + km * Math.sin(way) / 111.2 / Math.cos(p.lat * Math.PI / 180)];
+}
+
+function drawPlanes() {
+  if (view !== "planes") return;
+  const d = fly.data, list = d?.planes ?? [], box = $("#flying");
+  $("#planes .credit").textContent = `© OpenStreetMap${t === texts.nl ? "-bijdragers" : " contributors"} · adsb.fi · adsbdb.com`;
+  $("#planes .wait").textContent = !d || (!d.planes && !d.failed) ? t.galleryWait : d.failed && (!d.planes || d.age > 60) ? t.planesFailed : list.length ? "" : t.planesNone;
+  const waited = (Date.now() - fly.got) / 1000 + (d?.age ?? 0);
+  const middle = d ? mercator(d.spot, d.zoom) : [0, 0], taken = [];
+  const shown = waited > 60 ? [] : list.map((p) => {
+    const at = mercator(planePlace(p, waited + p.old), d.zoom);
+    return { ...p, x: at[0] - middle[0] + innerWidth / 2, y: at[1] - middle[1] + innerHeight / 2 };
+  }).filter((p) => p.x > 8 && p.x < innerWidth - 8 && p.y > 8 && p.y < innerHeight - 8);
+  if (Date.now() > fly.until) fly.picked = "";
+  const main = shown.find((p) => p.id === fly.picked) ?? shown[0];
+  while (box.children.length > shown.length) box.lastChild.remove();
+  shown.forEach((p, i) => {
+    let b = box.children[i];
+    if (!b) {
+      b = document.createElement("button");
+      b.append(document.createElement("i"), document.createElement("small"));
+      b.firstChild.dataset.icon = "airplane";
+      box.append(b);
+    }
+    b.dataset.plane = p.id;
+    b.style.transform = `translate(${Math.round(p.x - 24)}px, ${Math.round(p.y - 24)}px)`;
+    b.firstChild.style.transform = `rotate(${p.way ?? 0}deg)`;
+    b.classList.toggle("on", p === main);
+    b.classList.toggle("low-plane", p.height < 3000);
+    const mine = [p.x - 42, p.y - 14, p.x + 42, p.y + 32];
+    const free = !taken.some((o) => mine[0] < o[2] && mine[2] > o[0] && mine[1] < o[3] && mine[3] > o[1]) && p.y < 430 && !(p.x < 420 && p.y > 320);
+    if (free) taken.push(mine);
+    b.lastChild.textContent = free || p === main ? p.flight : "";
+  });
+  const card = $("#flight");
+  card.hidden = !main;
+  if (!main) return;
+  const route = fly.routes[main.flight], n = (x) => x.toLocaleString(t.locale);
+  card.children[0].textContent = [main.flight || "?", route?.airline].filter(Boolean).join(" · ");
+  card.children[1].textContent = route?.from && route.to ? `${route.from} → ${route.to}` : main.type;
+  card.children[2].textContent = [`${n(main.height)} m ${t.high}`, main.speed ? `${n(main.speed)} km/${t.hour}` : "", t.away(Math.round(main.km))].filter(Boolean).join(" · ");
+  if (main.flight && !route) {
+    fly.routes[main.flight] = {};
+    api(`/api/route?flight=${encodeURIComponent(main.flight)}`).then((r) => { fly.routes[main.flight] = r; drawPlanes(); }).catch(() => {});
+  }
+}
+
+async function getPlanes() {
+  clearTimeout(fly.timer);
+  if (view !== "planes") return;
+  if (state?.dark !== "dark") {
+    try { fly.data = await api("/api/planes"); fly.got = Date.now(); } catch { /* keep what is shown */ }
+    if (view !== "planes") return;
+    if (fly.data && fly.map !== fly.data.place) {
+      const place = fly.map = fly.data.place, image = new Image();
+      image.alt = "";
+      image.src = `/plane-map?place=${encodeURIComponent(place)}`;
+      image.decode().then(() => $("#planes > img").replaceWith(image), () => { fly.map = ""; });
+    }
+    drawPlanes();
+  }
+  clearTimeout(fly.timer);
+  fly.timer = setTimeout(getPlanes, fly.data?.planes || fly.data?.failed ? 5000 : 700);
+}
+
+function openPlanes() {
+  clearInterval(fly.tick);
+  fly.tick = setInterval(() => (view === "planes" ? state?.dark !== "dark" && drawPlanes() : clearInterval(fly.tick)), 1000);
+  if (fly.data?.place !== state?.place) fly.data = null;
+  drawPlanes();
+  getPlanes();
+}
+
+/* ---- games ---- */
+
+const game = { kind: "", level: "easy", turn: 0, busy: false, message: null };
+const QUESTIONS = 10;
+const picture = (id, size) => `/game-picture?id=${id}&size=${size}`;
+const loaded = async (src) => { const i = new Image(); i.alt = ""; i.draggable = false; i.src = src; await i.decode(); return i; };
+
+function drawGames() {
+  if (view !== "games") return;
+  const kind = game.kind;
+  $("#game-menu").hidden = !!kind;
+  for (const id of ["quiz", "puzzle", "memory"]) $("#" + id).hidden = kind !== id || !game.ready;
+  $("#game-side").hidden = !kind;
+  $("#games").classList.toggle("full", kind === "quiz");
+  for (const b of all("[data-level]")) b.classList.toggle("on", b.dataset.level === game.level);
+  $("#games .wait").textContent = game.message ? game.message() : "";
+  if (!kind) return;
+  $("#game-side h2").textContent = game.over ? t.solved : t[kind];
+  $("#peek").hidden = kind !== "puzzle" || !game.ready || game.over;
+  $("#game-count").textContent = !game.ready || kind === "quiz" ? "" : kind === "puzzle" ? t.moves(game.count) : t.turns(game.count);
+  $("#game-text").textContent = game.ready && game.shown ? caption(game.shown) : "";
+  if (kind === "quiz" && game.question) {
+    const q = game.question, done = game.chosen !== null;
+    $("#quiz .score").textContent = [t.score(game.good, game.count), done ? caption(q.photo.info) : ""].filter(Boolean).join(" · ");
+    $("#quiz h2").textContent = q.ask === "year" ? t.askYear : t.askPlace;
+    const row = $("#quiz .row");
+    while (row.children.length < 4) row.append(document.createElement("button"));
+    q.options.forEach((o, i) => {
+      const b = row.children[i];
+      const land = o.country && !(o.country === "NL" && t === texts.nl) ? `, ${new Intl.DisplayNames([t.locale], { type: "region" }).of(o.country)}` : "";
+      b.dataset.answer = i;
+      b.textContent = o.text + land;
+      b.className = done && i === q.answer ? "right" : done && i === game.chosen ? "sure" : "";
+    });
+  }
+}
+
+async function askGame(kind, value) { // asks again until there are enough photos; null when the game was left
+  const mine = game.turn;
+  for (let tries = 0; ; tries++) {
+    let r = null;
+    if (view === "games") try { r = await api(`/api/${kind}?id=${value}`); } catch { /* again */ }
+    if (mine !== game.turn) return null;
+    if (r?.ready) { game.message = null; return r; }
+    if (r) game.message = r.failed && tries > 8 ? () => (kind === "quiz" ? t.quizNone : t.gameNone) : () => t.gameWait(r.have, r.wanted);
+    drawGames();
+    await new Promise((done) => setTimeout(done, 1000));
+    if (mine !== game.turn) return null;
+  }
+}
+
+async function startGame(kind) {
+  const mine = ++game.turn;
+  Object.assign(game, { kind, ready: false, over: false, count: 0, good: 0, shown: null, question: null, chosen: null, message: () => t.gameWait(0, 1) });
+  drawGames();
+  if (!kind) { game.message = null; return drawGames(); }
+  try {
+    if (kind === "quiz") await nextQuestion();
+    else if (kind === "puzzle") await startPuzzle(mine);
+    else await startMemory(mine);
+  } catch {
+    if (mine === game.turn) { game.message = () => t.failed; drawGames(); }
+  }
+}
+
+async function nextQuestion() {
+  const mine = game.turn;
+  if (game.count >= QUESTIONS) {
+    Object.assign(game, { ready: false, over: true, message: () => t.score(game.good, game.count) });
+    return drawGames();
+  }
+  const q = await askGame("quiz", 0);
+  if (!q) return;
+  const image = await loaded(picture(q.photo.id, "photo"));
+  if (mine !== game.turn) return;
+  $("#quiz img").replaceWith(image);
+  Object.assign(game, { question: q, chosen: null, ready: true });
+  drawGames();
+}
+
+function answer(i) {
+  if (!game.question || game.chosen !== null) return;
+  const mine = game.turn;
+  game.chosen = i;
+  game.count++;
+  if (i === game.question.answer) game.good++;
+  drawGames();
+  setTimeout(() => { if (mine === game.turn) nextQuestion().catch(() => startGame("")); }, 3500);
+}
+
+async function startPuzzle(mine) {
+  const r = await askGame("puzzle", current);
+  if (!r) return;
+  const image = await loaded(picture(r.photo.id, "board"));
+  if (mine !== game.turn) return;
+  const size = game.size = game.level === "easy" ? 3 : 4, board = $("#puzzle .board");
+  board.classList.remove("done", "peek");
+  board.style.backgroundImage = `url("${image.src}")`;
+  game.tiles = Array.from({ length: size * size }, (_, i) => i); // game.tiles[place] = piece; the last piece is the hole
+  let hole = size * size - 1, before = -1;
+  for (let i = 0; i < size * size * 25; i++) { // only real moves, so it can always be solved
+    const ways = beside(hole).filter((p) => p !== before);
+    const to = ways[Math.floor(Math.random() * ways.length)];
+    [game.tiles[hole], game.tiles[to]] = [game.tiles[to], game.tiles[hole]];
+    [before, hole] = [hole, to];
+  }
+  if (game.tiles.every((piece, i) => piece === i)) return startPuzzle(mine);
+  board.replaceChildren(...Array.from({ length: size * size - 1 }, (_, piece) => {
+    const b = document.createElement("button");
+    b.dataset.piece = piece;
+    b.style.width = b.style.height = `${100 / size}%`;
+    b.style.backgroundImage = `url("${image.src}")`;
+    b.style.backgroundSize = `${size * 100}% ${size * 100}%`;
+    b.style.backgroundPosition = `${(piece % size) / (size - 1) * 100}% ${Math.floor(piece / size) / (size - 1) * 100}%`;
+    return b;
+  }));
+  game.info = r.photo.info;
+  game.ready = true;
+  placePieces();
+  drawGames();
+}
+
+const beside = (place) => {
+  const n = game.size, x = place % n;
+  return [x > 0 ? place - 1 : -1, x < n - 1 ? place + 1 : -1, place - n, place + n].filter((p) => p >= 0 && p < n * n);
+};
+
+function placePieces() {
+  game.tiles.forEach((piece, place) => {
+    const b = $(`[data-piece="${piece}"]`);
+    if (b) b.style.transform = `translate(${place % game.size * 100}%, ${Math.floor(place / game.size) * 100}%)`;
+  });
+}
+
+function movePiece(piece) { // also moves the ones between it and the hole
+  if (game.over) return;
+  const n = game.size, hole = game.tiles.indexOf(n * n - 1), from_ = game.tiles.indexOf(piece);
+  const step = Math.floor(from_ / n) === Math.floor(hole / n) ? Math.sign(from_ - hole) : from_ % n === hole % n ? Math.sign(from_ - hole) * n : 0;
+  if (!step) return;
+  for (let at = hole; at !== from_; at += step) [game.tiles[at], game.tiles[at + step]] = [game.tiles[at + step], game.tiles[at]];
+  game.count++;
+  placePieces();
+  $("#puzzle .board").classList.remove("peek");
+  if (game.tiles.every((x, i) => x === i)) {
+    game.over = true;
+    game.shown = game.info;
+    setTimeout(() => $("#puzzle .board").classList.toggle("done", game.over), 250);
+  }
+  drawGames();
+}
+
+async function startMemory(mine) {
+  const pairs = game.level === "easy" ? 6 : 10;
+  const r = await askGame("memory", pairs);
+  if (!r) return;
+  const images = [];
+  for (const p of r.photos) { // one at a time, touches need the lines to the server too
+    images.push(await loaded(picture(p.id, "card")));
+    if (mine !== game.turn) return;
+  }
+  const cards = r.photos.flatMap((p, i) => [i, i]);
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j], cards[i]];
+  }
+  const board = $("#memory .board");
+  board.classList.toggle("many", pairs > 6);
+  board.replaceChildren(...cards.map((c) => {
+    const b = document.createElement("button");
+    b.dataset.card = c;
+    b.append(images[c].cloneNode());
+    return b;
+  }));
+  Object.assign(game, { ready: true, photos: r.photos, open: [], busy: false });
+  drawGames();
+}
+
+function turnCard(b) {
+  if (game.busy || b.classList.contains("open")) return;
+  b.classList.add("open");
+  game.open.push(b);
+  if (game.open.length < 2) return;
+  const [one, two] = game.open, mine = game.turn;
+  game.open = [];
+  game.count++;
+  if (one.dataset.card === two.dataset.card) {
+    for (const x of [one, two]) x.classList.add("found");
+    game.shown = game.photos[b.dataset.card].info;
+    game.over = all("#memory .board button").every((x) => x.classList.contains("found"));
+  } else {
+    game.busy = true;
+    setTimeout(() => {
+      if (mine !== game.turn) return;
+      for (const x of [one, two]) x.classList.remove("open");
+      game.busy = false;
+    }, 1300);
+  }
+  drawGames();
+}
+
+/* ---- wishes from a phone ---- */
+
+async function listen() { // the server answers as soon as there is one, or after 25 seconds
+  let last = -1;
+  for (;;) {
+    try {
+      const r = await api(`/api/remote?id=${last}`);
+      last = r.id;
+      if (r.wish && $("#splash").hidden) await obey(r.wish);
+    } catch { await new Promise((done) => setTimeout(done, 3000)); }
+  }
+}
+
+async function obey(wish) {
+  if (state?.dark) showState(await post("wake", 1));
+  endZoom();
+  open("");
+  if (VIEWS.includes(wish)) return setView(wish);
+  if (wish === "pause" || wish === "play") {
+    paused = wish === "pause";
+    showState(state);
+    if (view !== "photos") return setView("photos");
+    return plan();
+  }
+  if (GALLERIES.includes(view)) return turn(wish === "next" ? 1 : -1);
+  if (view !== "photos") await setView("photos");
+  await go(wish);
+}
+
+/* ---- a newer version ---- */
+
+let fresh = null, updateTimer;
+function drawUpdate() {
+  const u = fresh, busy = u?.busy;
+  $("#update span").textContent = u?.version && !busy ? t.updateInstall : t.update;
+  $("#update").classList.toggle("on", !!u?.version && !busy);
+  $("#update").disabled = !!busy;
+  if (!u) return;
+  $("#power-note").textContent = busy === "check" ? t.updateChecking : busy ? t.updateBusy : u.problem ? t.updateProblems[u.problem]
+    : u.version ? t.updateFound(u.version, u.news) : t.updateNone;
+}
+
+async function followUpdate(what) {
+  clearTimeout(updateTimer);
+  try { fresh = what ? await post("update", what) : await api("/api/update"); } catch { /* it is starting again */ }
+  if ($("#power").hidden && !["install", "restart"].includes(fresh?.busy)) return;
+  if (!$("#power").hidden) open("power");
+  if (fresh) drawUpdate();
+  if (fresh?.busy) updateTimer = setTimeout(followUpdate, 1000);
+}
+
 /* ---- photos sent by family ---- */
 
 let noticeTimer, noticeOpens = "", told = new Set(), expel = "", newest = 0;
@@ -945,7 +1286,9 @@ function drawFamily(before) {
         return b;
       };
       const no = button("deny", expel === p.id ? t.sure : p.asks ? t.deny : t.expel, expel === p.id ? "sure" : "");
-      row.append(who, ...(p.asks ? [button("allow", t.allow, "main")] : []), no);
+      const steer = p.asks ? null : button("control", p.control ? t.controlOn : t.control, p.control ? "on" : "");
+      if (steer) steer.dataset.icon = "remote";
+      row.append(who, p.asks ? button("allow", t.allow, "main") : steer, no);
       return row;
     }));
     if (f && !f.trouble && !list.length) {
@@ -1060,6 +1403,7 @@ function open(id) {
   if (id !== "pictures") removing = emptying = false;
   if (id !== "power") askSure("");
   if (id !== "family") expel = "";
+  if (id !== "power") fresh = null;
   if (id !== "controls") doomed = 0;
   for (const p of panels) p.hidden = p.id !== id;
   clearTimeout(hideTimer);
@@ -1077,7 +1421,7 @@ async function setView(value, side = 0) {
 
 // Swiping goes along this row; the finger pulls in the screen next to it.
 let VIEWS = []; // from config.toml
-const ALL = ["clock", "photos", "space", "sky", "earth", "comics", "art", "news", "status"];
+const ALL = ["clock", "photos", "space", "sky", "earth", "planes", "games", "comics", "art", "news", "status"];
 let slide = 0;
 
 function swipe(right) {
@@ -1104,6 +1448,8 @@ function changeView(next) {
   else $("#story-picture").removeAttribute("src");
   if (GALLERIES.includes(next)) openGallery(next);
   if (next === "sky") { drawSky(); getSky(); }
+  if (next === "planes") openPlanes();
+  if (next === "games") drawGames();
   if (next === "earth") openEarth();
   else { clearTimeout(film.timer); film.pictures = new Map(); } // gives the memory back
   if (next === "status") { drawStatus(null); getStatus().catch(() => {}); }
@@ -1137,6 +1483,7 @@ async function press(b) {
   } else if (d.open) {
     open(d.open);
     $("#power-note").textContent = "";
+    if (d.open === "power") drawUpdate();
     showState(await api("/api/state"));
   } else if (d.toggle && removing) {
     if (!state.groups.find((g) => g.id === d.toggle)?.chosen) return;
@@ -1154,6 +1501,21 @@ async function press(b) {
     drawWeather();
     getWeather();
     open("");
+  } else if (d.plane) {
+    Object.assign(fly, { picked: d.plane, until: Date.now() + 60000 });
+    drawPlanes();
+  } else if (d.game) await startGame(d.game);
+  else if (d.level) { game.level = d.level; drawGames(); }
+  else if (d.answer) answer(Number(d.answer));
+  else if (d.piece) movePiece(Number(d.piece));
+  else if (d.card) turnCard(b);
+  else if (b.id === "peek") $("#puzzle .board").classList.toggle("peek");
+  else if (b.id === "game-new") await startGame(game.kind);
+  else if (b.id === "game-stop") await startGame("");
+  else if (d.control) showState(await post("control", d.control));
+  else if (b.id === "update") {
+    askSure("");
+    await followUpdate(fresh?.version ? "install" : "check");
   } else if (d.allow) {
     showState(await post("allow", d.allow));
   } else if (d.deny) {
@@ -1308,6 +1670,10 @@ document.addEventListener("pointerup", (e) => {
 
 function buttonAt(e) {
   const hit = e.target.closest?.("button");
+  if (hit?.dataset.plane) { // they can overlap: the one nearest to the finger
+    const away = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY); };
+    return all("#flying button").reduce((a, b) => (away(b) < away(a) ? b : a));
+  }
   if (hit) return hit.disabled ? null : hit;
   let best = null, nearest = 14; // pixels, 2.5 mm
   const screen = panels.find((p) => !p.hidden) ?? (!$("#zoom").hidden ? $("#zoom") : !$("#article").hidden ? $("#article") : $("#" + view));
@@ -1354,6 +1720,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
 }));
 
 setLanguage("nl");
+listen();
 $("#message").textContent = t.looking;
 go("next");
 setInterval(drawTime, 1000);

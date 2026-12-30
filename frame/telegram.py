@@ -25,13 +25,27 @@ TEXTS = {
            "welcome": "Je kunt nu foto's sturen, met een tekstje erbij als je wilt. Stuur /weg om je laatste foto weer weg te halen.",
            "thanks": "Dank je! Je foto komt op de fotolijst.", "only": "Alleen foto's werken hier. Stuur een foto, met een tekstje erbij als je wilt.",
            "failed": "Deze foto kan ik niet lezen. Hij mag hoogstens 20 MB zijn.", "gone": "Je laatste foto is weggehaald.",
-           "none": "Er is geen foto van jou om weg te halen."},
+           "none": "Er is geen foto van jou om weg te halen.", "remote": "Je kunt de fotolijst nu bedienen met de knoppen hieronder. Foto's sturen kan ook nog.",
+           "no remote": "Je kunt de fotolijst niet meer bedienen. Foto's sturen kan nog wel.", "done": "✓"},
     "en": {"ask": "Hello! Your request is on the photo frame. You get a message as soon as somebody there taps Allow.",
            "welcome": "You can send photos now, with a short text if you like. Send /undo to take your last photo away again.",
            "thanks": "Thank you! Your photo will be on the photo frame.", "only": "Only photos work here. Send a photo, with a short text if you like.",
            "failed": "I cannot read this photo. It can be 20 MB at most.", "gone": "Your last photo was taken away.",
-           "none": "There is no photo of yours to take away."},
+           "none": "There is no photo of yours to take away.", "remote": "You can control the photo frame now with the buttons below. You can still send photos.",
+           "no remote": "You can no longer control the photo frame. You can still send photos.", "done": "✓"},
 }
+KEYS = {  # the buttons on the phone of somebody who may control the frame
+    "nl": {"previous": "◀ Terug", "pause": "⏸ Pauze", "play": "▶ Verder", "next": "Volgende ⏩", "clock": "Weer", "photos": "Foto's", "space": "Ruimte",
+           "sky": "Sterren", "earth": "Aarde", "planes": "Vliegtuigen", "comics": "Strips", "art": "Kunst", "games": "Spelletjes", "news": "Nieuws", "status": "Status"},
+    "en": {"previous": "◀ Back", "pause": "⏸ Pause", "play": "▶ Play", "next": "Next ⏩", "clock": "Weather", "photos": "Photos", "space": "Space",
+           "sky": "Stars", "earth": "Earth", "planes": "Planes", "comics": "Comics", "art": "Art", "games": "Games", "news": "News", "status": "Status"},
+}
+STEER = ("previous", "pause", "play", "next")
+LATE = 60  # seconds; an older wish, from when the Pi was off, is not done any more
+
+
+def plain(text):
+    return "".join(c for c in text.lower() if c.isalpha())
 
 
 class Refused(Exception):
@@ -52,6 +66,7 @@ class Family(Source):
         self.token, self.folder, self.language, self.alone = token, Path(folder), language, alone
         self.most = max(1, int(cfg.get("telegram", {}).get("most", 500)))
         self.lock, self.name, self.trouble, self.dropped = threading.RLock(), "", "", lambda: None
+        self.screens, self.remote = list(cfg.get("screens", [])), lambda wish: None
         self.wanted = None  # asked for on the screen, with a tap on the notice
         self.fresh, self.news, self.seen, self.thanked = deque(), None, {}, deque(maxlen=50)
         self.book = {"next": 0, "last": 0, "people": {}, "waiting": {}, "blocked": [], "photos": []}
@@ -92,9 +107,9 @@ class Family(Source):
     def call(self, method, patience=20, /, **values):
         return json.loads(self.open(f"bot{self.token}/{method}", 5_000_000, json.dumps(values).encode(), patience))["result"]
 
-    def say(self, person, text, language="nl"):
+    def say(self, person, text, language="nl", **more):
         try:
-            self.call("sendMessage", chat_id=person, text=TEXTS[language][text])
+            self.call("sendMessage", chat_id=person, text=TEXTS[language][text], **more)
         except Exception as exc:
             logging.info("telegram: could not answer: %s", type(exc).__name__)
 
@@ -164,6 +179,15 @@ class Family(Source):
             if mine:
                 self.drop([mine[-1]["id"]])
             return self.say(person, "gone" if mine else "none", language)
+        if text and known.get("control"):
+            keys = KEYS[known["language"]]
+            wish = next((k for k in (*STEER, *self.screens) if plain(keys[k]) == plain(text)), "")
+            if not wish:
+                return self.say(person, "remote", known["language"], reply_markup=self.keyboard(known["language"]))
+            if time.time() - int(m.get("date") or 0) > LATE:
+                return
+            self.remote(wish)
+            return self.say(person, "done")
         file, document = "", m.get("document") or {}
         if m.get("photo"):
             file = max(m["photo"], key=lambda p: p.get("width", 0) * p.get("height", 0))["file_id"]
@@ -285,12 +309,29 @@ class Family(Source):
 
     # ---- people ----
 
+    def keyboard(self, language):
+        keys, screens = KEYS[language], [KEYS[language][s] for s in self.screens]
+        return {"keyboard": [[keys[k] for k in STEER], *(screens[i:i + 4] for i in range(0, len(screens), 4))],
+                "resize_keyboard": True, "is_persistent": True}
+
+    def control(self, person):
+        """Let somebody control the frame with the phone, or not any more."""
+        with self.lock:
+            found = self.book["people"].get(person)
+            if not found:
+                return False
+            found["control"] = on = not found.get("control")
+            self.save()
+        markup = self.keyboard(found["language"]) if on else {"remove_keyboard": True}
+        threading.Thread(target=self.say, args=(person, "remote" if on else "no remote", found["language"]), kwargs={"reply_markup": markup}, daemon=True).start()
+        return True
+
     def report(self):
         with self.lock:
             count = lambda person: sum(p["person"] == person for p in self.book["photos"])
             return {"bot": self.name, "trouble": self.trouble, "news": self.news,
                     "waiting": [{"id": i, "name": p["name"], "user": p["user"]} for i, p in self.book["waiting"].items()],
-                    "people": [{"id": i, "name": p["name"], "user": p["user"], "photos": count(i)} for i, p in self.book["people"].items()]}
+                    "people": [{"id": i, "name": p["name"], "user": p["user"], "photos": count(i), "control": bool(p.get("control"))} for i, p in self.book["people"].items()]}
 
     def allow(self, person):
         with self.lock:

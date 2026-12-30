@@ -32,7 +32,7 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 ### Order of the screens
 
 ```toml
-screens = ["clock", "photos", "space", "sky", "earth", "comics", "art", "news", "status"]
+screens = ["clock", "photos", "space", "sky", "earth", "planes", "comics", "art", "games", "news", "status"]
 ```
 
 From left to right. Move the names to change the order, or leave one out. This line must be above the first `[...]`.
@@ -114,9 +114,13 @@ Flowers = ["Category:Featured pictures of flowers"]
 | To | What |
 |---|---|
 | EUMETSAT | Requests for satellite pictures, always the same area; day and night, about 10 MB a day. Not when you leave `earth` out |
+| Update (GitHub, or where you cloned from) | A question for a newer version, only when you tap **Update** |
 | Telegram | Requests for new messages and answers to the senders, only when a token is set |
 | Wikimedia Commons | Requests for pictures, when an internet group is on |
-| Open-Meteo.com | The coordinates of the chosen town, while the weather is shown, also over the photos |
+| Open-Meteo.com | The coordinates of the chosen town, while the weather is shown, also over the photos; for the weather, air quality and pollen |
+| adsb.fi | The coordinates of the chosen town, every 10 seconds while the planes are shown |
+| adsbdb.com | The flight number of the plane in the box, while the planes are shown |
+| OpenStreetMap | Requests for the map around the chosen town, about 15 small pictures once a month, only when the planes are shown |
 | The news feeds | Requests for headlines and pictures, while the news is shown |
 | The space and comic feeds, The Space Devs, CelesTrak, Rijksmuseum, The Met, Wikiquote | Requests for pictures and texts, while such a screen is shown and every half hour in advance, so that it opens quickly. Not for screens you leave out |
 

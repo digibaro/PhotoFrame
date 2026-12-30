@@ -1,5 +1,5 @@
-"""Weather forecast from open-meteo.com: free, no account. Only the coordinates
-of the chosen town are sent, and only while the clock is on the screen."""
+"""Weather forecast, air quality and pollen from open-meteo.com: free, no account. Only the coordinates
+of the chosen town are sent, and only while the weather is on the screen."""
 import json
 import logging
 import threading
@@ -25,6 +25,25 @@ def places(own):
     for name, spot in PLACES.items():
         both.setdefault(name, spot)
     return dict(list(both.items())[:SHOWN])
+
+
+# From which daily average per m3 pollen are moderate, high and very high (MeteoSwiss, 2024)
+POLLEN = {"alder": (11, 70, 250), "birch": (11, 70, 300), "grass": (20, 50, 150), "mugwort": (6, 15, 50), "ragweed": (6, 11, 40)}
+
+
+def air(raw):
+    """The European air quality index from 0 (good) to 5 (extremely poor), and today's pollen from
+    0 (none) to 4 (very high) with the kinds that reach it. None: not known, as pollen outside Europe."""
+    index = (raw.get("current") or {}).get("european_aqi")
+    hourly, levels = raw.get("hourly") or {}, {}
+    for kind, limits in POLLEN.items():
+        day = [n for n in (hourly.get(kind + "_pollen") or [])[:24] if n is not None]
+        if day:
+            mean = sum(day) / len(day)
+            levels[kind] = 0 if mean < 0.5 else 1 + sum(round(mean) >= limit for limit in limits)
+    worst = max(levels.values(), default=None)
+    return {"air": None if index is None else 5 if index > 100 else max(0, min(4, int(-(-index // 20)) - 1)),
+            "pollen": worst, "kinds": [k for k, n in levels.items() if worst and n == worst]}
 
 
 def simplify(raw):
@@ -66,7 +85,17 @@ class Weather:
             "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"})
         req = urllib.request.Request(url, headers={"User-Agent": "PhotoFrame/0.1"})
         with urllib.request.urlopen(req, timeout=15) as r:
-            return simplify(json.loads(r.read(200_000)))
+            data = simplify(json.loads(r.read(200_000)))
+        try:
+            url = "https://air-quality-api.open-meteo.com/v1/air-quality?" + urllib.parse.urlencode({
+                "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 1,
+                "current": "european_aqi", "hourly": ",".join(k + "_pollen" for k in POLLEN)})
+            req = urllib.request.Request(url, headers={"User-Agent": "PhotoFrame/0.1"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data["air"] = air(json.loads(r.read(200_000)))
+        except Exception as exc:  # the weather itself is there
+            logging.info("air quality: %s: %s", type(exc).__name__, exc)
+        return data
 
     def load(self, place):
         try:

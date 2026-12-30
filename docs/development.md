@@ -14,7 +14,10 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 | `frame/gallery.py` | Space, art and comics |
 | `frame/sky.py`, `stars.json` | The stars, planets and moon |
 | `frame/earth.py` | Film from the weather satellite |
-| `frame/telegram.py` | Photos sent by family |
+| `frame/planes.py` | Planes nearby, their routes and the map |
+| `frame/games.py` | Photos and questions for the games; the games themselves are in `web/app.js` |
+| `frame/telegram.py`, `remote.py` | Photos sent by family; wishes from a phone, for which the page waits |
+| `frame/update.py` | Gets a newer version with git |
 | `frame/iss.py` | When the space station can be seen |
 | `frame/geo.py`, `tools/get_places.py` | Place names from a list on the Pi |
 | `web/` | The page; all texts are in `texts.js` |
@@ -22,7 +25,7 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 ## Data
 
 All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in each folder), `dates.db`, `stored.db`
-(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
+(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `maps/` (maps for the planes), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
 
 ## Rules it keeps
 

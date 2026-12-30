@@ -32,6 +32,15 @@ Check the name before you tap Allow: anybody can find a bot, and everybody choos
 - Send a photo as a photo, or as a file for more detail; at most 20 MB. Videos do not work.
 - `/undo` (or `/weg`) takes the last photo off the frame.
 
+## Control with the phone
+
+Tap **Control** (Bedienen) behind a name under **Settings**, **Receive photos**. That person gets buttons in the chat with the bot: back, pause, play, next, and every
+screen. Tap it again to take the buttons away. Nobody can do this before you allow it, and closing PhotoFrame or shutting down the Pi is not possible with
+the phone.
+
+- A wish also wakes the screen at night.
+- What was sent while the Pi was off, or more than a minute ago, is not done any more.
+
 ## Good to know
 
 - The photos pass through Telegram, and stay in the chat of the sender. Bot chats are not end-to-end encrypted.

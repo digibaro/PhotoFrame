@@ -6,6 +6,7 @@ import os
 import random
 import signal
 import subprocess
+import sys
 import threading
 import time
 import tomllib
@@ -17,15 +18,19 @@ from urllib.parse import parse_qs, urlparse
 from . import VERSION
 from .earth import Earth
 from .gallery import Galleries
+from .games import SIZES, Games
 from .geo import Towns
 from .imaging import enlarge, show
 from .memory import DELAYS, NUMBERS, OPTIONS, STORES, Bookmarks, Choices, Dates, Store
 from .news import News
+from .planes import Planes
+from .remote import Remote
 from .screen import CLOCK_SET, Screen
 from .sky import Sky
 from .sources import ORDERS, Internet, Samba
 from .status import status
 from .telegram import Family
+from .update import Update
 from .weather import DEFAULT, Weather, places
 
 BASE = Path(__file__).resolve().parent.parent
@@ -156,7 +161,7 @@ class Pool:
             return next((p for p in self.shown if p["id"] == id_), None)
 
 
-def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, sky, family, screen, on_exit):
+def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, sky, planes, games, family, remote, update, screen, on_exit):
     started = time.monotonic()
     hosts = {f"127.0.0.1:{cfg['port']}", f"localhost:{cfg['port']}"}
 
@@ -225,10 +230,29 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                 return self.reply(sky.get(choices.place))
             if url.path == "/api/weather":
                 return self.reply({**weather.get(choices.place), "clock_ok": CLOCK_SET.exists()})
+            if url.path == "/api/planes":
+                return self.reply(planes.get(choices.place))
+            if url.path == "/plane-map":
+                body = planes.map(choices.place)
+                return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
+            if url.path == "/api/route":
+                return self.reply(planes.route(parse_qs(url.query).get("flight", [""])[0]))
+            if url.path == "/api/update":
+                return self.reply(update.report())
             try:
                 id_ = int(parse_qs(url.query).get("id", ["0"])[0])
             except ValueError:
                 return self.reply({"error": "bad id"}, code=400)
+            if url.path == "/api/remote":
+                return self.reply(remote.wait(id_))
+            if url.path in ("/api/quiz", "/api/puzzle", "/api/memory"):
+                if self.headers.get("X-Frame-App") != "1":  # it uses up photos
+                    return self.reply({"error": "forbidden"}, code=403)
+                return self.reply(games.get(url.path.removeprefix("/api/"), id_, choices.language))
+            if url.path == "/game-picture":
+                size = parse_qs(url.query).get("size", ["photo"])[0]
+                body = games.picture(id_, size) if size in SIZES else None
+                return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
             if url.path == "/earth-picture":
                 body = earth.picture(parse_qs(url.query).get("area", [""])[0], id_)
                 return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
@@ -301,6 +325,11 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                 return self.reply(self.state())
             if what in ("allow", "deny") and family and (family.allow if what == "allow" else family.deny)(value):
                 return self.reply(self.state())
+            if what == "control" and family and family.control(value):
+                return self.reply(self.state())
+            if what == "update" and value in ("check", "install"):
+                update.start(value)
+                return self.reply(update.report())
             if what == "show" and family and family.show(value):
                 return self.reply(self.state())
             if what == "delete" and family and family.delete(value):
@@ -559,10 +588,16 @@ def main():
         choices.place = next(iter(own), DEFAULT)
     stop, screen = threading.Event(), Screen(
         choices, args.backlight, lambda: weather.spots.get(choices.place))
-    earth = Earth()
+    earth, remote = Earth(), Remote()
+    if family:
+        family.remote = remote.send
+    again = threading.Event()  # start again after an update
+    update = Update(BASE, VERSION, args.config and Path(args.config).resolve())
+    update.restart = lambda: (again.set(), stop.set())
     galleries = Galleries(cfg, lambda: choices.place, weather.spots)
     server = ThreadingHTTPServer(("127.0.0.1", cfg["port"]), make_handler(
-        pool, cfg, choices, folders, weather, News(cfg.get("news", {})), galleries, earth, Sky(weather.spots), family, screen, stop.set))
+        pool, cfg, choices, folders, weather, News(cfg.get("news", {})), galleries, earth, Sky(weather.spots),
+        Planes(weather.spots, data / "maps", cfg["width"], cfg["height"]), Games(pool, cfg), family, remote, update, screen, stop.set))
     server.daemon_threads = True
     for s in pool.sources:
         s.start()
@@ -587,6 +622,8 @@ def main():
         bookmarks.save(now=True)
         if browser:
             browser.stop()
+    if again.is_set():
+        os.execv(sys.executable, [sys.orig_argv[0], *sys.orig_argv[1:]])  # the same process, the new program
 
 
 if __name__ == "__main__":
