@@ -36,9 +36,9 @@ TEXTS = {
 }
 KEYS = {  # the buttons on the phone of somebody who may control the frame
     "nl": {"previous": "◀ Terug", "pause": "⏸ Pauze", "play": "▶ Verder", "next": "Volgende ⏩", "clock": "Weer", "photos": "Foto's", "space": "Ruimte",
-           "sky": "Sterren", "earth": "Aarde", "planes": "Vliegtuigen", "comics": "Strips", "art": "Kunst", "games": "Spelletjes", "news": "Nieuws", "status": "Status"},
+           "sky": "Sterren", "earth": "Aarde", "planes": "Vliegtuigen", "ships": "Schepen", "comics": "Strips", "art": "Kunst", "games": "Spelletjes", "news": "Nieuws", "status": "Status"},
     "en": {"previous": "◀ Back", "pause": "⏸ Pause", "play": "▶ Play", "next": "Next ⏩", "clock": "Weather", "photos": "Photos", "space": "Space",
-           "sky": "Stars", "earth": "Earth", "planes": "Planes", "comics": "Comics", "art": "Art", "games": "Games", "news": "News", "status": "Status"},
+           "sky": "Stars", "earth": "Earth", "planes": "Planes", "ships": "Ships", "comics": "Comics", "art": "Art", "games": "Games", "news": "News", "status": "Status"},
 }
 STEER = ("previous", "pause", "play", "next")
 LATE = 60  # seconds; an older wish, from when the Pi was off, is not done any more

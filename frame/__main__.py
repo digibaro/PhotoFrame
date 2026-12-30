@@ -22,15 +22,17 @@ from .games import SIZES, Games
 from .geo import Towns
 from .imaging import enlarge, show
 from .memory import DELAYS, NUMBERS, OPTIONS, STORES, Bookmarks, Choices, Dates, Store
+from .maps import Maps
 from .news import News
 from .planes import Planes
 from .remote import Remote
 from .screen import CLOCK_SET, Screen
+from .ships import TOWN, Ships
 from .sky import Sky
 from .sources import ORDERS, Internet, Samba
 from .status import status
 from .telegram import Family
-from .update import Update
+from .update import Update, home_page
 from .weather import DEFAULT, Weather, places
 
 BASE = Path(__file__).resolve().parent.parent
@@ -161,7 +163,7 @@ class Pool:
             return next((p for p in self.shown if p["id"] == id_), None)
 
 
-def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, sky, planes, games, family, remote, update, screen, on_exit):
+def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, sky, planes, ships, games, family, remote, update, screen, on_exit):
     started = time.monotonic()
     hosts = {f"127.0.0.1:{cfg['port']}", f"localhost:{cfg['port']}"}
 
@@ -190,7 +192,7 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                     "seconds": choices.seconds, "delays": DELAYS, "orders": ORDERS,
                     "captions": choices.captions == "on", "store": choices.store, "stores": STORES,
                     "stored": pool.store.count() if pool.store else 0,
-                    "place": choices.place, "places": list(weather.spots),
+                    "place": choices.place, "places": list(weather.spots), "sea": choices.sea, "seas": [*ships.areas, TOWN],
                     "clock_ok": CLOCK_SET.exists(), "dark": screen.report(), "backlight": bool(screen.device),
                     "most": folders.most, "level": screen.level, "sun_times": screen.sun(),
                     "family": family.report() if family else None, "views": cfg["screens"], "change_seconds": cfg["change_seconds"],
@@ -234,6 +236,11 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                 return self.reply(planes.get(choices.place))
             if url.path == "/plane-map":
                 body = planes.map(choices.place)
+                return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
+            if url.path == "/api/ships":
+                return self.reply(ships.get(choices.sea, choices.place))
+            if url.path == "/ship-map":
+                body = ships.map(choices.sea, choices.place)
                 return self.reply(body, "image/jpeg") if body else self.reply({}, code=404)
             if url.path == "/api/route":
                 return self.reply(planes.route(parse_qs(url.query).get("flight", [""])[0]))
@@ -308,7 +315,8 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                 with pool.lock:
                     Samba.set_order(choices.order, pool.sources)
                 return self.reply(self.state())
-            if what in OPTIONS and value in OPTIONS[what] or what == "place" and value in weather.spots:
+            if (what in OPTIONS and value in OPTIONS[what] or what == "place" and value in weather.spots
+                    or what == "sea" and ships.valid(value)):
                 setattr(choices, what, value)
                 choices.save()
                 return self.reply(self.state())
@@ -595,9 +603,13 @@ def main():
     update = Update(BASE, VERSION, args.config and Path(args.config).resolve())
     update.restart = lambda: (again.set(), stop.set())
     galleries = Galleries(cfg, lambda: choices.place, weather.spots)
+    maps = Maps(data / "maps", cfg["width"], cfg["height"])
+    ships = Ships(weather.spots, cfg.get("ships", {}).get("areas", {}), maps, f"PhotoFrame/{VERSION} ({home_page(BASE) or 'digital picture frame'})")
+    if not ships.valid(choices.sea):
+        choices.sea = next(iter(ships.areas), TOWN)
     server = ThreadingHTTPServer(("127.0.0.1", cfg["port"]), make_handler(
         pool, cfg, choices, folders, weather, News(cfg.get("news", {})), galleries, earth, Sky(weather.spots),
-        Planes(weather.spots, data / "maps", cfg["width"], cfg["height"]), Games(pool, cfg), family, remote, update, screen, stop.set))
+        Planes(weather.spots, maps), ships, Games(pool, cfg), family, remote, update, screen, stop.set))
     server.daemon_threads = True
     for s in pool.sources:
         s.start()

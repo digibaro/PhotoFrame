@@ -12,7 +12,7 @@ Other screens may need another `width` and `height` in `config.toml`; the menus 
 
 ## Install
 
-1. Get the project and go into its folder.
+1. Get the project with `git clone` and go into its folder. A copy without git works too, but cannot update itself.
 2. Make the Python environment:
    ```sh
    python3 -m venv .venv
@@ -46,6 +46,20 @@ Remove the line to undo it.
 
 Tap the screen, then **Power** and **Close PhotoFrame**, twice. In a terminal or over SSH: `./stop.sh`.
 
+## Update
+
+On the screen: **Power**, **Update**, and **Install** when there is a newer version. In a terminal, in the PhotoFrame folder:
+
+```sh
+./stop.sh
+git pull --ff-only
+.venv/bin/pip install -r requirements.txt
+./start.sh
+```
+
+A new version can have new screens. When `config.toml` has its own `screens` line, add them there; the names are in
+[config.example.toml](../config.example.toml).
+
 ## Icon on the desktop
 
 `tools/add_icon.sh` puts PhotoFrame on the desktop and in the menu, under Graphics. `tools/add_icon.sh --remove` undoes it.
@@ -72,5 +86,9 @@ Look at the log first: `journalctl -t photoframe -b`
 | "login refused" | Check the user and password in `.env`, then restart PhotoFrame |
 | Photos appear slowly | Check the Wi-Fi speed with `iw dev wlan0 link`; a cable or 5 GHz helps |
 | Touch does nothing at all | The touch chip can hang. Restart the Pi, or shut it down and unplug it for 30 seconds |
+| **Update** says the program was changed | `git status` shows which files. Undo or commit your changes, then update in a terminal |
+| Planes, ships or another screen say "not available now" | That service is away or your internet is; it is tried again by itself |
+| Games find too few photos | Switch on a share folder in **Picture groups**. The quiz needs photos with a date or place |
+| Telegram buttons do nothing | Check that **Control** is on behind that name under **Receive photos**, then send the bot any message to get the buttons again |
 | First touch at night does nothing | Intended: it only wakes the screen |
 | Brightness does not change | The user must be in the group `video` |

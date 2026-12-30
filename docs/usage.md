@@ -4,16 +4,18 @@ Names are given as on the English screen, with the Dutch name in brackets.
 
 ## Screens
 
-Swipe between eleven screens. PhotoFrame always starts with the photos.
+Swipe between twelve screens. PhotoFrame always starts with the photos.
 
-| Clock and weather | **Photos** | Space | Stars | Earth | Planes | Comics | Art | Games | News | Status |
-|---|---|---|---|---|---|---|---|---|---|---|
-| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x | left 6x | left 7x | left 8x | left 9x |
+| Clock and weather | **Photos** | Space | Stars | Earth | Planes | Ships | Comics | Art | Games | News | Status |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x | left 6x | left 7x | left 8x | left 9x | left 10x |
 
 Which screens there are, and their order, is set in [config.toml](configuration.md). Dots at the bottom show where you are. Tap a screen for the menu; the news has a
 **Menu** button. The menu closes by itself after 15 seconds.
 
 ## Menu
+
+![The menu on the photo screen](images/menu.png)
 
 | Button | What it does |
 |---|---|
@@ -22,12 +24,12 @@ Which screens there are, and their order, is set in [config.toml](configuration.
 | Show photos (Foto's tonen) | On the other screens: back to the photos |
 | Every ... (Elke ...) | Time per photo, 5 seconds to 10 minutes |
 | Back, Pause, Next | Steer the slideshow |
-| Zoom in (Inzoomen) | See below |
+| Zoom in (Inzoomen) | See [Zoom in](#zoom-in) |
 | Clock (Klok) | Time and date in the corner of the photos |
 | Weather (Weer) | Weather icon and temperature in that corner, above the clock; also without the clock. For the town of the weather screen. Nothing is shown when the weather is more than 3 hours old |
 | Caption (Bijschrift) | Description, date, place and folder; for internet pictures title, maker and licence |
 | Delete (Verwijderen) | Only while a photo from Telegram is shown: deletes it from the Pi. Tap twice |
-| Settings (Instellingen) | See below |
+| Settings (Instellingen) | See [Settings](#settings) |
 | Power (Aan / uit) | Close PhotoFrame, restart or shut down the Pi (tap twice to confirm), or [update](#update) PhotoFrame |
 
 After a shutdown, unplug and replug the power to start the Pi again.
@@ -83,6 +85,14 @@ nearest plane, or for a minute the one you tap: airline, from and to, height and
 and comes from a list made by volunteers, so it can be missing or wrong. Planes on the ground are left out, and some
 planes do not send their position.
 
+## Ships
+
+Ships that are moving now, renewed every minute, with buoys and shipping lanes. The colour shows the kind. The box shows the longest one, or for two
+minutes the one you tap: kind, flag, destination, speed and length. The button at the bottom right chooses another area.
+
+A position can be some minutes old, so a ship may seem to sail beside the water. The destination is typed by the crew and is often a code:
+NLRTM is Rotterdam. Small boats are often missing, because they need not send their position. Not for navigation.
+
 ## Games
 
 - **Photo quiz** (Fotoquiz): 10 questions about the year or the place of your own photos. It uses photos that have a date or a
@@ -97,8 +107,7 @@ A game stays as it was when you swipe to another screen. The photos are read apa
 
 **Power**, **Update** looks for a newer version and shows what is new. Tap **Install** to get it; PhotoFrame then starts again by itself.
 The new version is tried first, and when it does not start the old one stays. Your settings and photos are not touched.
-It works when PhotoFrame was cloned with git, and not when its own files were changed.
-New screens are not added to your own `screens` line in [config.toml](configuration.md).
+It works when PhotoFrame was cloned with git, and not when its own files were changed. See also [Installation](installation.md#update).
 
 ## Photos from family
 

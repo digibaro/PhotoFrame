@@ -99,6 +99,16 @@
   <p class="credit"></p>
 </div>
 
+<div id="ships" class="view wide" hidden>
+  <img alt="">
+  <div id="sailing"></div>
+  <p class="wait"></p>
+  <div id="ship" hidden><b></b><span></span><span></span></div>
+  <p class="legend"></p>
+  <button id="sea" data-open="seas" class="low" data-icon="earth"></button>
+  <p class="credit"></p>
+</div>
+
 <div id="games" class="view" hidden>
   <div id="game-menu">
     <h2 data-t="games"></h2>
@@ -251,6 +261,12 @@
   <h2 data-t="placeTitle"></h2>
   <div class="grid dense" id="towns"></div>
   <button id="places-done" class="low" data-t="done" data-icon="check"></button>
+</div>
+
+<div id="seas" class="panel solid" hidden>
+  <h2 data-t="seaTitle"></h2>
+  <div class="grid" id="sea-list"></div>
+  <button id="seas-done" class="low" data-t="done" data-icon="check"></button>
 </div>
 
 <div id="power" class="panel solid" hidden>

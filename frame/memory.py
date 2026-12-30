@@ -15,7 +15,7 @@ from .sources import ORDERS
 DELAYS = (5, 10, 15, 30, 60, 120, 300, 600)  # seconds, offered on the screen
 STORES = (0, 100, 300, 1000)                 # photos to keep on the Pi
 OPTIONS = {  # name: allowed values, the first one is the default
-    "language": ("nl", "en"), "view": ("photos", "clock", "news", "comics", "space", "art", "status", "earth", "sky", "planes", "games"), "order": tuple(ORDERS),
+    "language": ("nl", "en"), "view": ("photos", "clock", "news", "comics", "space", "art", "status", "earth", "sky", "planes", "games", "ships"), "order": tuple(ORDERS),
     "overlay": ("off", "on"), "overlay_weather": ("off", "on"), "captions": ("on", "off"), "fit": FITS,
     "transition": ("fade", "slide", "zoom", "none"), "night": ("off", "dim", "dark"),
     "sun": ("off", "on"),
@@ -38,7 +38,7 @@ class Choices:
 
     def __init__(self, path, seconds=30, captions=True):
         self.path = Path(path)
-        self.seconds, self.off, self.place, self.store = seconds, set(), "", 300
+        self.seconds, self.off, self.place, self.store, self.sea = seconds, set(), "", 300, ""
         self.folders = []  # [{"path": "//server/share/folder", "deep": True}]
         for name, allowed in OPTIONS.items():
             setattr(self, name, allowed[0])
@@ -63,7 +63,7 @@ class Choices:
             self.store = saved["store"]
         if isinstance(saved.get("off"), list):
             self.off = {str(x) for x in saved["off"]}
-        self.place = str(saved.get("place", ""))
+        self.place, self.sea = str(saved.get("place", "")), str(saved.get("sea", ""))
         old = [{"path": saved["folder"]}] if saved.get("folder") else []  # from an earlier version
         for f in saved.get("folders", old):
             if isinstance(f, dict) and isinstance(f.get("path"), str):
@@ -77,7 +77,7 @@ class Choices:
         return type(value) is int and low <= value <= high and value % step == 0
 
     def save(self):
-        names = ("seconds", "place", "store", "folders", *OPTIONS, *NUMBERS)
+        names = ("seconds", "place", "sea", "store", "folders", *OPTIONS, *NUMBERS)
         write_json(self.path, {"off": sorted(self.off)} | {n: getattr(self, n) for n in names})
 
 

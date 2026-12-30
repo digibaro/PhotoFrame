@@ -14,7 +14,8 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 | `frame/gallery.py` | Space, art and comics |
 | `frame/sky.py`, `stars.json` | The stars, planets and moon |
 | `frame/earth.py` | Film from the weather satellite |
-| `frame/planes.py` | Planes nearby, their routes and the map |
+| `frame/planes.py`, `ships.py` | Planes nearby and their routes; ships in a few areas |
+| `frame/maps.py` | The dark maps for both |
 | `frame/games.py` | Photos and questions for the games; the games themselves are in `web/app.js` |
 | `frame/telegram.py`, `remote.py` | Photos sent by family; wishes from a phone, for which the page waits |
 | `frame/update.py` | Gets a newer version with git |
@@ -25,12 +26,14 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 ## Data
 
 All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in each folder), `dates.db`, `stored.db`
-(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `maps/` (maps for the planes), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
+(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `maps/` (maps for the planes and ships), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
 
 ## Rules it keeps
 
 - The web server listens on 127.0.0.1 only, checks the `Host` header, and accepts changes only with its own header.
 - Shares are only read. Only shares named in `config.toml` can be opened.
+- An update is tried in a folder of its own first, and never overwrites changed files.
+- With the phone only people allowed on the screen can steer; closing and shutting down are not possible.
 - Texts from photos, feeds and the internet are shown as plain text and shortened.
 - All share folders use one connection; at most two photos are read at the same time.
 - The browser has six connections to the server, so slow pictures are loaded two at a time to keep touches quick.
@@ -56,5 +59,5 @@ Give it another `port` in `test.toml` and open that address in a browser on the 
 
 ## Version
 
-`VERSION` in `frame/__init__.py`: year.month.number, for example 2026.12.07. Raise the number with every change that is
+`VERSION` in `frame/__init__.py`: year.month.number, for example 2026.12.21. Raise the number with every change that is
 delivered, and start at 01 in a new month.

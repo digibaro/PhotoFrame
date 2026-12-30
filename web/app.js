@@ -64,6 +64,7 @@ function setLanguage(language) {
   drawSky();
   drawEarth();
   drawPlanes();
+  drawShips();
   drawGames();
 }
 
@@ -127,6 +128,8 @@ function showState({ asked = posts, ...s }) {
   fill($("#nights"), Object.entries(t.nights).map(([id, text]) => ({ key: "night", value: id, label: text, note: dimmed[id], on: id === s.night })));
   $("#times").style.visibility = s.night === "off" ? "hidden" : "";
   fill($("#towns"), s.places.map((p) => ({ key: "place", value: p, label: p, on: p === s.place })));
+  fill($("#sea-list"), s.seas.map((a) => ({ key: "sea", value: a, label: seaName(a), on: a === s.sea })));
+  $("#sea").textContent = seaName(s.sea);
   const chosen = s.groups.filter((g) => g.chosen).length;
   if (!chosen) removing = false;
   if (!removing) emptying = false;
@@ -995,6 +998,96 @@ function openPlanes() {
   getPlanes();
 }
 
+/* ---- ships ---- */
+
+const sail = { data: null, got: 0, timer: 0, picked: "", until: 0, map: "" };
+const SHIP_COLORS = { cargo: "#7bdc86", tanker: "#ff8a5c", passenger: "#6fd3ff" };
+const seaName = (a) => (a === "@town" ? t.around(state.place) : a);
+
+function drawShips() {
+  if (view !== "ships") return;
+  const d = sail.data, list = d?.ships ?? [], box = $("#sailing");
+  const age = d?.age == null ? 0 : d.age + (Date.now() - sail.got) / 1000;
+  $("#ships .credit").textContent = "© OpenStreetMap · OpenSeaMap CC BY-SA · Open Waters AIS · AISHub";
+  $("#ships .wait").textContent = !d || (!d.ships && !d.failed) ? t.galleryWait : !d.ships || age > 900 ? t.shipsFailed : list.length ? "" : t.shipsNone;
+  $("#ships .legend").replaceChildren(...["cargo", "tanker", "passenger", "other"].map((k) => {
+    const e = document.createElement("span");
+    e.textContent = t.ships[k];
+    e.style.color = SHIP_COLORS[k] ?? "#ffd76a";
+    return e;
+  }));
+  const middle = d ? mercator(d.spot, d.zoom) : [0, 0], taken = [];
+  const shown = age > 900 ? [] : list.map((s) => {
+    const at = mercator([s.lat, s.lon], d.zoom);
+    return { ...s, x: at[0] - middle[0] + innerWidth / 2, y: at[1] - middle[1] + innerHeight / 2 };
+  }).filter((s) => s.x > 6 && s.x < innerWidth - 6 && s.y > 6 && s.y < innerHeight - 6);
+  if (Date.now() > sail.until) sail.picked = "";
+  const main = shown.find((s) => s.id === sail.picked) ?? shown.find((s) => s.y > 30 && (s.y < 320 || (s.x > 440 && s.x < 540))) ?? shown[0]; // else the longest one in sight
+  while (box.children.length > shown.length) box.lastChild.remove();
+  shown.forEach((s, i) => {
+    let b = box.children[i];
+    if (!b) {
+      b = document.createElement("button");
+      b.append(document.createElement("i"), document.createElement("small"));
+      box.append(b);
+    }
+    const hull = b.firstChild, long = Math.min(28, 12 + (s.length ?? 20) / 14);
+    b.dataset.ship = s.id;
+    b.style.transform = `translate(${Math.round(s.x - 18)}px, ${Math.round(s.y - 18)}px)`;
+    hull.style.height = `${long}px`;
+    hull.style.width = `${Math.round(long / 3.4) + 2}px`;
+    hull.style.background = s === main ? "#fff" : SHIP_COLORS[s.kind] ?? "#ffd76a";
+    hull.style.transform = `translate(-50%, -50%) rotate(${s.way ?? 0}deg)`;
+    b.classList.toggle("on", s === main);
+    const w = s.name.length * 3.6 + 4, mine = [s.x - w, s.y - 10, s.x + w, s.y + 29];
+    const free = s.name && !taken.some((o) => mine[0] < o[2] && mine[2] > o[0] && mine[1] < o[3] && mine[3] > o[1])
+      && s.y > 30 && s.y < 420 && !(s.x < 440 && s.y > 320) && !(s.x > 560 && s.y > 330) && (s === main || taken.length < 12);
+    if (free) taken.push(mine);
+    b.lastChild.textContent = free || s === main ? s.name : "";
+  });
+  const card = $("#ship");
+  card.hidden = !main;
+  if (!main) return;
+  const land = main.flag ? new Intl.DisplayNames([t.locale], { type: "region" }).of(main.flag.toUpperCase()) : "";
+  card.children[0].textContent = main.name || main.id;
+  card.children[1].textContent = [t.ships[main.kind], land].filter(Boolean).join(" · ");
+  card.children[2].textContent = [main.to ? `${t.heading} ${main.to}` : "", main.speed != null ? `${main.speed} km/${t.hour}` : "", main.length ? t.metres(main.length) : ""].filter(Boolean).join(" · ");
+}
+
+async function getShips() {
+  clearTimeout(sail.timer);
+  if (view !== "ships") return;
+  if (state?.dark !== "dark") {
+    const area = state.sea + state.place;
+    let d = null;
+    try { d = await api("/api/ships"); } catch { /* keep what is shown */ }
+    if (view !== "ships") return;
+    if (area !== state.sea + state.place) return getShips(); // another area was chosen meanwhile
+    if (d) { sail.data = d; sail.got = Date.now(); }
+    if (sail.map !== area) {
+      sail.map = area;
+      const image = new Image();
+      image.alt = "";
+      image.src = `/ship-map?area=${encodeURIComponent(area)}`;
+      image.decode().then(() => { if (sail.map === area) $("#ships > img").replaceWith(image); }, () => { if (sail.map === area) sail.map = ""; });
+    }
+    drawShips();
+  }
+  clearTimeout(sail.timer);
+  sail.timer = setTimeout(getShips, sail.data?.ships || sail.data?.failed ? 15000 : 1000);
+}
+
+function openShips() {
+  if (sail.map !== state.sea + state.place) {
+    sail.data = null;
+    const empty = new Image(); // not the map of another area
+    empty.alt = "";
+    $("#ships > img").replaceWith(empty);
+  }
+  drawShips();
+  getShips();
+}
+
 /* ---- games ---- */
 
 const game = { kind: "", level: "easy", turn: 0, busy: false, message: null };
@@ -1421,7 +1514,7 @@ async function setView(value, side = 0) {
 
 // Swiping goes along this row; the finger pulls in the screen next to it.
 let VIEWS = []; // from config.toml
-const ALL = ["clock", "photos", "space", "sky", "earth", "planes", "games", "comics", "art", "news", "status"];
+const ALL = ["clock", "photos", "space", "sky", "earth", "planes", "ships", "games", "comics", "art", "news", "status"];
 let slide = 0;
 
 function swipe(right) {
@@ -1449,6 +1542,7 @@ function changeView(next) {
   if (GALLERIES.includes(next)) openGallery(next);
   if (next === "sky") { drawSky(); getSky(); }
   if (next === "planes") openPlanes();
+  if (next === "ships") openShips();
   if (next === "games") drawGames();
   if (next === "earth") openEarth();
   else { clearTimeout(film.timer); film.pictures = new Map(); } // gives the memory back
@@ -1504,7 +1598,15 @@ async function press(b) {
   } else if (d.plane) {
     Object.assign(fly, { picked: d.plane, until: Date.now() + 60000 });
     drawPlanes();
-  } else if (d.game) await startGame(d.game);
+  } else if (d.ship) {
+    Object.assign(sail, { picked: d.ship, until: Date.now() + 120000 });
+    drawShips();
+  } else if (d.sea) {
+    showState(await post("sea", d.sea));
+    open("");
+    openShips();
+  } else if (b.id === "seas-done") open("");
+  else if (d.game) await startGame(d.game);
   else if (d.level) { game.level = d.level; drawGames(); }
   else if (d.answer) answer(Number(d.answer));
   else if (d.piece) movePiece(Number(d.piece));
@@ -1670,9 +1772,9 @@ document.addEventListener("pointerup", (e) => {
 
 function buttonAt(e) {
   const hit = e.target.closest?.("button");
-  if (hit?.dataset.plane) { // they can overlap: the one nearest to the finger
+  if (hit?.dataset.plane || hit?.dataset.ship) { // they can overlap: the one nearest to the finger
     const away = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY); };
-    return all("#flying button").reduce((a, b) => (away(b) < away(a) ? b : a));
+    return [...hit.parentElement.children].reduce((a, b) => (away(b) < away(a) ? b : a));
   }
   if (hit) return hit.disabled ? null : hit;
   let best = null, nearest = 14; // pixels, 2.5 mm

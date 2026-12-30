@@ -6,7 +6,7 @@ height = 480
 port = 8080              # only reachable from this Pi
 
 # The screens from left to right; leave out what you do not want. It starts with the photos.
-screens = ["clock", "photos", "space", "sky", "earth", "planes", "comics", "art", "games", "news", "status"]
+screens = ["clock", "photos", "space", "sky", "earth", "planes", "ships", "comics", "art", "games", "news", "status"]
 
 [change_minutes]         # when the next one comes by itself; 0 = never, only with the buttons
 space = 2
@@ -23,6 +23,12 @@ rescan_minutes = 60
 
 [weather.places]         # your own towns for the weather, next to the built-in ones
 # "My village" = [52.12, 5.34]   # latitude, longitude; two decimals is enough
+
+[ships.areas]            # buttons on the ships screen: latitude, longitude of the middle, zoom (10 = 75 km wide, 11 = 38 km)
+"Rotterdam" = [51.90, 4.17, 11]
+"Amsterdam" = [52.38, 4.79, 11]
+"Westerschelde" = [51.40, 3.80, 10]
+"Waddenzee" = [53.12, 5.05, 10]
 
 [news]                   # headlines on the news screen
 minutes = 15             # renew this often, only while the news is on the screen

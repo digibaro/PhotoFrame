@@ -38,6 +38,7 @@ Tap **Control** (Bedienen) behind a name under **Settings**, **Receive photos**.
 screen. Tap it again to take the buttons away. Nobody can do this before you allow it, and closing PhotoFrame or shutting down the Pi is not possible with
 the phone.
 
+- Buttons gone, or a new screen missing? Send the bot any message, for example `menu`, and it sends them again.
 - A wish also wakes the screen at night.
 - What was sent while the Pi was off, or more than a minute ago, is not done any more.
 

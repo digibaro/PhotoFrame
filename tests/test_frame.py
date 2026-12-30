@@ -22,15 +22,17 @@ from frame.imaging import date_from_name, description, enlarge, exif_date, heade
 from frame.iss import look, passes, satellite
 from frame.memory import Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
-from frame.planes import Planes, on_map, simplify
+from frame.maps import Maps, on_map
+from frame.planes import Planes, simplify
 from frame.remote import Remote
 from frame.screen import Screen
 from frame.status import reachable, read_wifi, status
+from frame.ships import Ships, simplify as simplify_ships
 from frame.sky import DATA, DARK, Spot, full_moon, moon, rises, sky_map
 from frame.sun import daylight, sun_times
 from frame.sources import Samba, clean
 from frame.telegram import KEYS, Family, Refused
-from frame.update import Update
+from frame.update import Update, home_page
 
 
 def picture(w, h, kind="JPEG", mode="RGB", exif=None):
@@ -662,7 +664,7 @@ class PlanesNearby(unittest.TestCase):
         self.assertEqual(simplify({}, self.SPOT), [])
 
     def test_only_flights_on_the_map(self):
-        p = Planes({"Utrecht": self.SPOT}, tempfile.mkdtemp())
+        p = Planes({"Utrecht": self.SPOT}, None)
         p.planes = [{"flight": "KLM12"}]
         answer = {"response": {"flightroute": {"origin": {"municipality": "Rome"}, "destination": {"name": "Schiphol"}, "airline": None}}}
         with mock.patch("frame.planes.download", return_value=json.dumps(answer).encode()) as get:
@@ -674,8 +676,8 @@ class PlanesNearby(unittest.TestCase):
             self.assertEqual(get.call_count, 1)
 
     def test_map_is_kept(self):
-        p = Planes({"Utrecht": self.SPOT}, tempfile.mkdtemp())
-        with mock.patch("frame.planes.download", return_value=picture(256, 256, "PNG")) as get:
+        p = Planes({"Utrecht": self.SPOT}, Maps(tempfile.mkdtemp(), 800, 480))
+        with mock.patch("frame.maps.download", return_value=picture(256, 256, "PNG")) as get:
             body = p.map("Utrecht")
             asked = get.call_count
             self.assertEqual(Image.open(io.BytesIO(body)).size, (800, 480))
@@ -683,7 +685,46 @@ class PlanesNearby(unittest.TestCase):
             self.assertEqual(p.map("Utrecht"), body)
             self.assertEqual(get.call_count, asked)
             self.assertNotEqual(get.call_args.args[2]["User-Agent"], "PhotoFrame/0.1")
-        self.assertEqual([round(n) for n in on_map(0, 0)], [65536, 65536])
+        self.assertEqual([round(n) for n in on_map(0, 0, 9)], [65536, 65536])
+
+
+class ShipsNearby(unittest.TestCase):
+    def ship(self, **more):
+        return {"geometry": {"coordinates": [4.1, 51.9]}, "properties": {"mmsi": 244, "name": "<b>ANNA", "type": 71, "sog": 10, "cog": 90, "flag": "NL", "length": 110, "kind": "vessel", **more}}
+
+    def ships(self):
+        return Ships({"Utrecht": [52.09, 5.12]}, {"Haven": [51.9, 4.1, 11], "Zee": [52, 4]}, Maps(tempfile.mkdtemp(), 800, 480), "Test/1 (x)")
+
+    def test_strange_answers(self):
+        raw = {"features": [self.ship(), self.ship(length=300, type=80, destination="@@ROTTERDAM  @@", flag="<i>"), self.ship(kind="aton"), {"properties": None}, {**self.ship(), "geometry": {"coordinates": ["x", 1]}},
+                            self.ship(length="long", type=None, cog=None, heading=511, sog=None, name=None)]}
+        found = simplify_ships(raw)
+        self.assertEqual([(s["name"], s["kind"], s["length"]) for s in found], [("ANNA", "tanker", 300), ("ANNA", "cargo", 110), ("", "other", None)])
+        self.assertEqual((found[0]["to"], found[0]["flag"], found[1]["speed"], found[2]["way"]), ("ROTTERDAM", "", 19, None))
+        self.assertEqual(simplify_ships({}), [])
+
+    def test_area(self):
+        s = self.ships()
+        self.assertEqual([s.valid(a) for a in ("Haven", "@town", "Elders")], [True, True, False])
+        south, west, north, east = s.maps.edges(51.9, 4.1, 11)
+        self.assertTrue(south < 51.9 < north and west < 4.1 < east)
+        self.assertAlmostEqual(east - west, 0.549, places=2)
+        with mock.patch("frame.ships.download", return_value=json.dumps({"features": [self.ship()]}).encode()) as get:
+            for area in ("Haven", "Haven", "@town"):
+                for _ in range(100):
+                    if s.get(area, "Utrecht")["ships"]:
+                        break
+                    time.sleep(0.01)
+            self.assertEqual(get.call_count, 2)  # one question for each area
+            self.assertEqual(get.call_args.args[2], {"User-Agent": "Test/1 (x)"})
+
+    def test_map_without_sea_marks(self):
+        def get(url, most, headers):
+            if "seamark" in url:
+                raise OSError
+            return picture(256, 256, "PNG")
+        with mock.patch("frame.maps.download", side_effect=get):
+            self.assertEqual(Image.open(io.BytesIO(self.ships().map("Haven", "Utrecht"))).size, (800, 480))
 
 
 class GamePhotos(unittest.TestCase):
@@ -788,6 +829,11 @@ class Updating(unittest.TestCase):
         self.git(self.mine, "commit", "-q", "-a", "-m", "mine")
         self.assertEqual(self.do("check")["problem"], "own changes")
         self.assertEqual((self.mine / "requirements.txt").read_text(), "mine")
+
+    def test_home_page(self):
+        for address, page in (("git@github.com:a/B.git", "https://github.com/a/B"), ("https://name:secret@github.com/a/B", "https://github.com/a/B"), ("/tmp/x", "")):
+            self.git(self.mine, "remote", "set-url", "origin", address)
+            self.assertEqual(home_page(self.mine), page)
 
     def test_no_internet_and_no_git(self):
         self.git(self.mine, "remote", "set-url", "origin", str(self.top / "gone"))

@@ -32,7 +32,7 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 ### Order of the screens
 
 ```toml
-screens = ["clock", "photos", "space", "sky", "earth", "planes", "comics", "art", "games", "news", "status"]
+screens = ["clock", "photos", "space", "sky", "earth", "planes", "ships", "comics", "art", "games", "news", "status"]
 ```
 
 From left to right. Move the names to change the order, or leave one out. This line must be above the first `[...]`.
@@ -65,6 +65,16 @@ Your own towns come before the built-in ones: latitude, longitude.
 ```toml
 [weather.places]
 "My village" = [52.12, 5.34]
+```
+
+### Areas for the ships
+
+Each line is a button on the ships screen: latitude and longitude of the middle, and the zoom. 10 shows about 75 km, 11 about 38 km and
+12 about 19 km from left to right. At most 11; the area around the town of the weather is always there.
+
+```toml
+[ships.areas]
+"Rotterdam" = [51.90, 4.17, 11]
 ```
 
 ### News
@@ -120,7 +130,8 @@ Flowers = ["Category:Featured pictures of flowers"]
 | Open-Meteo.com | The coordinates of the chosen town, while the weather is shown, also over the photos; for the weather, air quality and pollen |
 | adsb.fi | The coordinates of the chosen town, every 10 seconds while the planes are shown |
 | adsbdb.com | The flight number of the plane in the box, while the planes are shown |
-| OpenStreetMap | Requests for the map around the chosen town, about 15 small pictures once a month, only when the planes are shown |
+| Open Waters AIS | The edges of the area you look at, once a minute while the ships are shown, and the address of this program on GitHub: it asks every program who made it. That address comes from the git remote `origin`; without one on GitHub it is left out |
+| OpenStreetMap, OpenSeaMap | Requests for the map around the chosen town or area, about 15 small pictures each once a month, only when the planes or ships are shown |
 | The news feeds | Requests for headlines and pictures, while the news is shown |
 | The space and comic feeds, The Space Devs, CelesTrak, Rijksmuseum, The Met, Wikiquote | Requests for pictures and texts, while such a screen is shown and every half hour in advance, so that it opens quickly. Not for screens you leave out |
 

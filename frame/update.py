@@ -21,6 +21,16 @@ class Problem(Exception):
     """Something the screen has a text for."""
 
 
+def home_page(base):
+    """The public address of this program, for services that ask who made it; '' when it has none on GitHub."""
+    try:
+        r = subprocess.run(["git", "-C", str(base), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    found = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", r.stdout.strip())
+    return f"https://github.com/{found[1]}" if found else ""
+
+
 class Update:
     def __init__(self, base, version, config=""):
         self.base, self.version, self.config = Path(base), version, str(config or "")
