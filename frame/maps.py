@@ -14,7 +14,8 @@ from .news import download
 
 TILES = "https://tile.openstreetmap.org/{}/{}/{}.png"
 MARKS = "https://tiles.openseamap.org/seamark/{}/{}/{}.png"
-NAME = {"User-Agent": "PhotoFrame/2026.12 (digital picture frame for Raspberry Pi)"}  # OpenStreetMap asks for a clear name
+# OpenStreetMap asks for a clear name
+NAME = {"User-Agent": "PhotoFrame/2026.12 (digital picture frame for Raspberry Pi)"}
 TILE, MONTH = 256, 30 * 86400
 
 

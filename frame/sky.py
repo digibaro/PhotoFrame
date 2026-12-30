@@ -12,13 +12,19 @@ DATA = Path(__file__).with_name("stars.json")
 DARK = -8  # degrees of the sun, when the bright stars are out
 # node, slope, perihelion, distance, eccentricity, mean anomaly: (at the start of 2000, change per day)
 PLANETS = {
-    "Mercury": ((48.3313, 3.24587e-5), (7.0047, 5e-8), (29.1241, 1.01444e-5), (0.387098, 0), (0.205635, 5.59e-10), (168.6562, 4.0923344368)),
-    "Venus": ((76.6799, 2.4659e-5), (3.3946, 2.75e-8), (54.891, 1.38374e-5), (0.72333, 0), (0.006773, -1.302e-9), (48.0052, 1.6021302244)),
-    "Mars": ((49.5574, 2.11081e-5), (1.8497, -1.78e-8), (286.5016, 2.92961e-5), (1.523688, 0), (0.093405, 2.516e-9), (18.6021, 0.5240207766)),
-    "Jupiter": ((100.4542, 2.76854e-5), (1.303, -1.557e-7), (273.8777, 1.64505e-5), (5.20256, 0), (0.048498, 4.469e-9), (19.895, 0.0830853001)),
-    "Saturn": ((113.6634, 2.3898e-5), (2.4886, -1.081e-7), (339.3939, 2.97661e-5), (9.55475, 0), (0.055546, -9.499e-9), (316.967, 0.0334442282)),
+    "Mercury": ((48.3313, 3.24587e-5), (7.0047, 5e-8), (29.1241, 1.01444e-5),
+                (0.387098, 0), (0.205635, 5.59e-10), (168.6562, 4.0923344368)),
+    "Venus": ((76.6799, 2.4659e-5), (3.3946, 2.75e-8), (54.891, 1.38374e-5),
+              (0.72333, 0), (0.006773, -1.302e-9), (48.0052, 1.6021302244)),
+    "Mars": ((49.5574, 2.11081e-5), (1.8497, -1.78e-8), (286.5016, 2.92961e-5),
+             (1.523688, 0), (0.093405, 2.516e-9), (18.6021, 0.5240207766)),
+    "Jupiter": ((100.4542, 2.76854e-5), (1.303, -1.557e-7), (273.8777, 1.64505e-5),
+                (5.20256, 0), (0.048498, 4.469e-9), (19.895, 0.0830853001)),
+    "Saturn": ((113.6634, 2.3898e-5), (2.4886, -1.081e-7), (339.3939, 2.97661e-5),
+               (9.55475, 0), (0.055546, -9.499e-9), (316.967, 0.0334442282)),
 }
-MOON = ((125.1228, -0.0529538083), (5.1454, 0), (318.0634, 0.1643573223), (60.2666, 0), (0.0549, 0), (115.3654, 13.0649929509))
+MOON = ((125.1228, -0.0529538083), (5.1454, 0), (318.0634, 0.1643573223),
+        (60.2666, 0), (0.0549, 0), (115.3654, 13.0649929509))
 sin = lambda a: math.sin(math.radians(a))
 cos = lambda a: math.cos(math.radians(a))
 turned = lambda y, x: math.degrees(math.atan2(y, x)) % 360
@@ -58,8 +64,9 @@ def moon(d):
     f = mean + peri                                  # from the node
     e = f + node - (ms + 282.9404 + 4.70935e-5 * d)  # from the sun
     way += (-1.274 * sin(mean - 2 * e) + 0.658 * sin(2 * e) - 0.186 * sin(ms) - 0.059 * sin(2 * mean - 2 * e)
-            - 0.057 * sin(mean - 2 * e + ms) + 0.053 * sin(mean + 2 * e) + 0.046 * sin(2 * e - ms) + 0.041 * sin(mean - ms)
-            - 0.035 * sin(e) - 0.031 * sin(mean + ms) - 0.015 * sin(2 * f - 2 * e) + 0.011 * sin(mean - 4 * e))
+            - 0.057 * sin(mean - 2 * e + ms) + 0.053 * sin(mean + 2 * e) + 0.046 * sin(2 * e - ms)
+            + 0.041 * sin(mean - ms) - 0.035 * sin(e) - 0.031 * sin(mean + ms) - 0.015 * sin(2 * f - 2 * e)
+            + 0.011 * sin(mean - 4 * e))
     up += (-0.173 * sin(f - 2 * e) - 0.055 * sin(mean - f - 2 * e) - 0.046 * sin(mean + f - 2 * e)
            + 0.033 * sin(f + 2 * e) + 0.017 * sin(2 * mean + f))
     r += -0.58 * cos(mean - 2 * e) - 0.46 * cos(2 * e)
@@ -85,7 +92,8 @@ class Spot:
     def sky(self, ra, dec, today=True):
         """(degrees high, compass direction). `today` is False for places as they were in 2000."""
         if not today:  # the axis of the earth turns slowly
-            ra, dec = (ra + self.drift * (0.012813 + 0.005567 * sin(ra) * math.tan(math.radians(max(-89, min(89, dec))))),
+            slope = math.tan(math.radians(max(-89, min(89, dec))))
+            ra, dec = (ra + self.drift * (0.012813 + 0.005567 * sin(ra) * slope),
                        dec + self.drift * 0.005567 * cos(ra))
         h = self.turn - ra
         high = math.degrees(math.asin(sin(self.lat) * sin(dec) + cos(self.lat) * cos(dec) * cos(h)))
@@ -163,7 +171,8 @@ def sky_map(spot, now, data):
     for name in PLANETS:
         high, way = here.body(name)
         up, down = rises(name, spot, when)
-        planets.append({"name": name, "at": flat(high, way) if high > 0 else None, "high": round(high), "way": round(way), "rise": up, "set": down})
+        planets.append({"name": name, "at": flat(high, way) if high > 0 else None,
+                        "high": round(high), "way": round(way), "rise": up, "set": down})
     high, way = here.moon()
     age = moon(here.d)[3]
     up, down = rises("Moon", spot, when, 25)
@@ -171,8 +180,9 @@ def sky_map(spot, now, data):
             "stars": [[*p, *s[2:]] for s in data["stars"] if (p := point(s[0], s[1]))], "lines": lines,
             "names": [[name, rank, *p] for name, rank, ra, dec in data["names"] if (p := point(ra, dec, 12))],
             "planets": planets,
-            "moon": {"at": flat(high, way) if high > 0 else None, "high": round(high), "way": round(way), "age": round(age, 1),
-                     "lit": round(50 * (1 - cos(age))), "rise": up, "set": down, "full": full_moon(now)}}
+            "moon": {"at": flat(high, way) if high > 0 else None, "high": round(high), "way": round(way),
+                     "age": round(age, 1), "lit": round(50 * (1 - cos(age))), "rise": up, "set": down,
+                     "full": full_moon(now)}}
 
 
 class Sky:

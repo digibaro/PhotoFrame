@@ -22,7 +22,8 @@ AREAS = {
 def address(area, when):
     return ADDRESS + urllib.parse.urlencode({
         "service": "WMS", "version": "1.3.0", "request": "GetMap", "layers": "mtg_fd:rgb_geocolour", "styles": "",
-        "format": "image/jpeg", "bgcolor": "0x000000", **AREAS[area], "time": time.strftime("%Y-%m-%dT%H:%M:00Z", time.gmtime(when))})
+        "format": "image/jpeg", "bgcolor": "0x000000", **AREAS[area],
+        "time": time.strftime("%Y-%m-%dT%H:%M:00Z", time.gmtime(when))})
 
 
 def picture(area, when):
@@ -75,7 +76,8 @@ class Earth:
 
     def get(self):
         with self.lock:
-            return {"films": {a: sorted(f) for a, f in self.films.items()}, "edges": EDGES, "busy": self.busy, "failed": self.failed}
+            return {"films": {area: sorted(film) for area, film in self.films.items()}, "edges": EDGES,
+                    "busy": self.busy, "failed": self.failed}
 
     def picture(self, area, when):
         with self.lock:

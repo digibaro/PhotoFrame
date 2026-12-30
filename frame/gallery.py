@@ -26,8 +26,9 @@ LAUNCHES = "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=6&hide_re
 RIJKS = "https://data.rijksmuseum.nl/search/collection?"
 MET = "https://collectionapi.metmuseum.org/public/collection/"
 QUOTE = "https://en.wikiquote.org/w/api.php?"
-MASTERS = ("Rembrandt van Rijn", "Johannes Vermeer", "Frans Hals", "Jan Steen", "Vincent van Gogh", "Jacob van Ruisdael",
-           "Pieter de Hooch", "Judith Leyster", "Hendrick Avercamp", "Aelbert Cuyp", "Rachel Ruysch", "George Hendrik Breitner",
+MASTERS = ("Rembrandt van Rijn", "Johannes Vermeer", "Frans Hals", "Jan Steen", "Vincent van Gogh",
+           "Jacob van Ruisdael", "Pieter de Hooch", "Judith Leyster", "Hendrick Avercamp", "Aelbert Cuyp",
+           "Rachel Ruysch", "George Hendrik Breitner",
            "Gerard ter Borch", "Pieter Saenredam", "Jan Willem Pieneman", "Jozef Israëls", "Melchior d'Hondecoeter")
 DUTCH, ENGLISH = "300388256", "300388277"  # languages in the museum's word list
 
@@ -71,30 +72,46 @@ class Kept:
 def feed_pictures(data, source, attached=False):
     """The pictures in an RSS or Atom feed. attached: rather the attached picture than the one in the text."""
     items = []
-    for e in ET.fromstring(data).iter():
-        if e.tag.rsplit("}", 1)[-1] not in ("item", "entry"):
+    for entry in ET.fromstring(data).iter():
+        if tag_of(entry) not in ("item", "entry"):
             continue
-        found, url, note = {}, "", ""
-        for k in e:
-            tag = k.tag.rsplit("}", 1)[-1]
-            found.setdefault(tag, k.text or "")
-            image = re.search(r"<img\b[^>]*>", k.text or "") if tag in ("encoded", "content", "description", "summary") else None
-            address = image and re.search(r'\bsrc="(https?://[^"]+)"', image[0])
-            if address and not url:
-                url = clean(address[1], 1000)
-                hint = re.search(r'\btitle="([^"]*)"', image[0])
-                note = clean(hint[1], 400) if hint else ""
-        for k in e:
-            if (attached or not url) and k.tag.rsplit("}", 1)[-1] == "enclosure" and (k.get("type") or "").startswith("image") and k.get("url"):
-                url = k.get("url")[:1000]
-                break
+        in_text, note = picture_in_text(entry)
+        url = (attached_picture(entry) or in_text) if attached else (in_text or attached_picture(entry))
         if url:
-            items.append({"title": re.sub(r"(?i)^\(comic\)\s*", "", clean(found.get("title", ""), 150)), "note": note, "source": source, "url": url,
-                          "time": seconds(found.get("pubDate") or found.get("published") or found.get("updated")),
+            texts = {}
+            for part in entry:
+                texts.setdefault(tag_of(part), part.text or "")
+            title = re.sub(r"(?i)^\(comic\)\s*", "", clean(texts.get("title", ""), 150))
+            when = texts.get("pubDate") or texts.get("published") or texts.get("updated")
+            items.append({"title": title, "note": note, "source": source, "url": url, "time": seconds(when),
                           "id": identify(url)})
         if len(items) >= MOST:
             break
     return items
+
+
+def tag_of(element):
+    """The name without the address of the standard it belongs to: {http://…}item becomes item."""
+    return element.tag.rsplit("}", 1)[-1]
+
+
+def picture_in_text(entry):
+    """The first picture in the text of an entry, and the hint that comes with it (comics put a joke there)."""
+    for part in entry:
+        if tag_of(part) in ("encoded", "content", "description", "summary"):
+            image = re.search(r"<img\b[^>]*>", part.text or "")
+            address = image and re.search(r'\bsrc="(https?://[^"]+)"', image[0])
+            if address:
+                hint = re.search(r'\btitle="([^"]*)"', image[0])
+                return clean(address[1], 1000), clean(hint[1], 400) if hint else ""
+    return "", ""
+
+
+def attached_picture(entry):
+    for part in entry:
+        if tag_of(part) == "enclosure" and (part.get("type") or "").startswith("image") and part.get("url"):
+            return part.get("url")[:1000]
+    return ""
 
 
 class Feeds:
@@ -160,7 +177,8 @@ def rijks(rng):
             for language in n.get("language", []):
                 names.setdefault(language["id"].rsplit("/", 1)[-1], clean(n["content"], 150))
     other = next(iter(names.values()), "")
-    dates = [n for n in work.get("produced_by", {}).get("timespan", {}).get("identified_by", []) if isinstance(n.get("content"), str)]
+    timespan = work.get("produced_by", {}).get("timespan", {})
+    dates = [n for n in timespan.get("identified_by", []) if isinstance(n.get("content"), str)]
     seen = web_json(work["shows"][0]["id"])
     file = web_json(seen["digitally_shown_by"][0]["id"])["access_point"][0]["id"]
     return {"title": names.get(ENGLISH, other), "title_nl": names.get(DUTCH, other), "artist": painter,
@@ -174,7 +192,8 @@ def met(rng):
     work = web_json(f"{MET}v1/objects/{int(rng.choice(found))}")
     if not work.get("isPublicDomain") or not work.get("primaryImageSmall"):
         raise ValueError("no free picture")
-    return {"title": clean(work["title"], 150), "title_nl": clean(work["title"], 150), "date": clean(work.get("objectDate", ""), 40),
+    title = clean(work["title"], 150)
+    return {"title": title, "title_nl": title, "date": clean(work.get("objectDate", ""), 40),
             "artist": clean(work.get("artistDisplayName") or work.get("culture") or "", 80),
             "source": "The Met, New York", "url": work["primaryImageSmall"]}
 
@@ -234,7 +253,8 @@ class Art:
             logging.warning("ignored a damaged %s", path)
 
     def items(self):
-        return [{**w, "day": d, "quote": v["quote"]} for d, v in sorted(self.days.items(), reverse=True) for w in v["works"]]
+        return [{**work, "day": day, "quote": found["quote"]}
+                for day, found in sorted(self.days.items(), reverse=True) for work in found["works"]]
 
     def load(self, today):
         last, missed = date.fromisoformat(today), 0
@@ -269,8 +289,9 @@ class Galleries:
     def __init__(self, cfg, place, spots):
         """`place` gives the name of the chosen town, `spots` knows where the towns are."""
         self.place, self.spots = place, spots
-        self.space_feeds = Kept("space pictures", Feeds(cfg.get("space", {}).get("feeds", {}), attached=True).load, 6 * 3600)
-        self.comic_feeds = Kept("comics", Feeds(cfg.get("comics", {}).get("feeds", {})).load, 2 * 3600)
+        space, comics = cfg.get("space", {}).get("feeds", {}), cfg.get("comics", {}).get("feeds", {})
+        self.space_feeds = Kept("space pictures", Feeds(space, attached=True).load, 6 * 3600)
+        self.comic_feeds = Kept("comics", Feeds(comics).load, 2 * 3600)
         self.launches = Kept("launches", launches, 3600)
         self.orbit = Kept("space station", lambda: orbit(Path(cfg["data"]) / "iss.json"), 12 * 3600)
         self.orbit.retry = 2 * 3600
@@ -303,7 +324,8 @@ class Galleries:
             answer["place"], answer["known"] = place, bool(found)
             answer["pass"] = next((p for p in found["passes"] if p["end"] > now), None) if found else None
         elif name == "comics":  # a new comic on the day it comes out, and otherwise another one every day
-            answer["today"] = 0 if not items or now - items[0]["time"] < 86400 else date.today().toordinal() % len(items)
+            is_new = not items or now - items[0]["time"] < 86400
+            answer["today"] = 0 if is_new else date.today().toordinal() % len(items)
         parts = self.parts(name)
         return {**answer, "busy": any(p.busy for p in parts), "failed": parts[0].failed}
 

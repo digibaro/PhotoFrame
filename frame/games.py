@@ -10,9 +10,12 @@ from datetime import date
 from .imaging import prepare, show
 
 SIZES = {"photo": (800, 480, "auto"), "board": (600, 440, "fill"), "card": (180, 135, "fill")}
-CITIES = [("Parijs", "Paris", "FR"), ("Rome", "Rome", "IT"), ("Barcelona", "Barcelona", "ES"), ("Londen", "London", "GB"),
-          ("Berlijn", "Berlin", "DE"), ("Kopenhagen", "Copenhagen", "DK"), ("Wenen", "Vienna", "AT"), ("Lissabon", "Lisbon", "PT"),
-          ("Amsterdam", "Amsterdam", "NL"), ("Maastricht", "Maastricht", "NL"), ("Groningen", "Groningen", "NL"), ("Brugge", "Bruges", "BE")]
+CITIES = [  # wrong answers for the quiz: Dutch name, English name, country
+    ("Parijs", "Paris", "FR"), ("Rome", "Rome", "IT"), ("Barcelona", "Barcelona", "ES"), ("Londen", "London", "GB"),
+    ("Berlijn", "Berlin", "DE"), ("Kopenhagen", "Copenhagen", "DK"), ("Wenen", "Vienna", "AT"),
+    ("Lissabon", "Lisbon", "PT"), ("Amsterdam", "Amsterdam", "NL"), ("Maastricht", "Maastricht", "NL"),
+    ("Groningen", "Groningen", "NL"), ("Brugge", "Bruges", "BE"),
+]
 
 
 class Games:
@@ -65,7 +68,8 @@ class Games:
             seen = [p for p in self.pool.shown if self.pool.active(p["group"])]
         fresh = [p for p in seen if (p["group"], p.get("key")) not in self.recent]
         if fresh:
-            return {"key": None, **{k: v for k, v in random.choice(fresh).items() if k in ("group", "key", "base", "info")}}
+            pic = random.choice(fresh)
+            return {"group": pic["group"], "key": pic.get("key"), "base": pic["base"], "info": pic["info"]}
         return None
 
     def read(self, source):
@@ -78,8 +82,8 @@ class Games:
         except Exception as exc:  # unreadable, or the share is away
             logging.info("games: %s", type(exc).__name__)
             return None
-        folder = fresh[0].split("\\")[-2][:60]
-        return {"group": source.id, "key": fresh[0], "base": base, "info": source.describe({"folder": folder}, details, fresh[0])}
+        info = source.describe({"folder": fresh[0].split("\\")[-2][:60]}, details, fresh[0])
+        return {"group": source.id, "key": fresh[0], "base": base, "info": info}
 
     # ---- the games ----
 
@@ -134,20 +138,27 @@ class Games:
             return {**self.waiting(1), "have": 0, "failed": self.barren >= 3 or not full and not self.busy}
 
     def question(self, info, language):
+        """About the year or the place, with four answers; None when the photo has neither."""
         kinds = (["year"] if info.get("taken") else []) + (["place"] if info.get("town") else [])
         if not kinds:
             return None
-        if random.choice(kinds) == "year":
-            year, now = int(info["taken"][:4]), date.today().year
-            if not 1826 <= year <= now:
-                return None
-            near = [y for y in range(year - 6, min(now, year + 6) + 1) if y != year]
-            options = sorted([year, *random.sample(near, 3)])
-            return {"ask": "year", "options": [{"text": str(y)} for y in options], "answer": options.index(year)}
+        return self.ask_year(info) if random.choice(kinds) == "year" else self.ask_place(info, language)
+
+    def ask_year(self, info):
+        year, now = int(info["taken"][:4]), date.today().year
+        if not 1826 <= year <= now:
+            return None
+        near = [y for y in range(year - 6, min(now, year + 6) + 1) if y != year]
+        options = sorted([year, *random.sample(near, 3)])
+        return {"ask": "year", "options": [{"text": str(y)} for y in options], "answer": options.index(year)}
+
+    def ask_place(self, info, language):
+        """The wrong answers are towns of other photos first, and then well-known cities."""
         right = (info["town"], info.get("country", ""))
         own = [t for t in self.towns if t[0] != right[0]]
         far = [(c[0 if language == "nl" else 1], c[2]) for c in CITIES if right[0] not in c]
         wrong = random.sample(own, min(3, len(own)))
         wrong += random.sample([c for c in far if c[0] not in [w[0] for w in wrong]], 3 - len(wrong))
         options = random.sample([right, *wrong], 4)
-        return {"ask": "place", "options": [{"text": n, "country": c} for n, c in options], "answer": options.index(right)}
+        return {"ask": "place", "options": [{"text": town, "country": country} for town, country in options],
+                "answer": options.index(right)}

@@ -28,7 +28,8 @@ def places(own):
 
 
 # From which daily average per m3 pollen are moderate, high and very high (MeteoSwiss, 2024)
-POLLEN = {"alder": (11, 70, 250), "birch": (11, 70, 300), "grass": (20, 50, 150), "mugwort": (6, 15, 50), "ragweed": (6, 11, 40)}
+POLLEN = {"alder": (11, 70, 250), "birch": (11, 70, 300), "grass": (20, 50, 150), "mugwort": (6, 15, 50),
+          "ragweed": (6, 11, 40)}
 
 
 def air(raw):

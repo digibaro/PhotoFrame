@@ -15,15 +15,21 @@ TOWN = "@town"  # the area around the town of the weather
 
 def areas(own):
     """From config.toml: name = [latitude, longitude, zoom]."""
-    found = {str(name)[:30]: [float(v[0]), float(v[1]), min(14, max(7, int(v[2]) if len(v) > 2 else 11))] for name, v in own.items()}
-    return dict(list(found.items())[:11])
+    found = {}
+    for name, (latitude, longitude, *zoom) in list(own.items())[:11]:
+        zoom = int(zoom[0]) if zoom else 11
+        found[str(name)[:30]] = [float(latitude), float(longitude), min(14, max(7, zoom))]
+    return found
+
+
+KINDS = {6: "passenger", 7: "cargo", 8: "tanker"}  # by the first digit of the code that ships send
+SPECIAL = {30: "fishing", 31: "tug", 32: "tug", 33: "dredger", 36: "sailing", 37: "pleasure",
+           50: "pilot", 51: "rescue", 52: "tug", 55: "police"}
 
 
 def kind(code):
     code = code if type(code) is int else 0
-    if code // 10 in (6, 7, 8):
-        return {6: "passenger", 7: "cargo", 8: "tanker"}[code // 10]
-    return {30: "fishing", 31: "tug", 32: "tug", 33: "dredger", 36: "sailing", 37: "pleasure", 50: "pilot", 51: "rescue", 52: "tug", 55: "police"}.get(code, "other")
+    return KINDS.get(code // 10) or SPECIAL.get(code, "other")
 
 
 def simplify(raw, most=150):
@@ -41,7 +47,8 @@ def simplify(raw, most=150):
         found.append({"id": clean(p.get("mmsi"), 12), "name": clean(p.get("name") or "", 30), "lat": lat, "lon": lon,
                       "kind": kind(p.get("type")), "to": clean(p.get("destination") or "", 30).strip("@ "),
                       "flag": flag if len(flag) == 2 and flag.isalpha() and flag.isascii() else "",
-                      "speed": None if knots is None else round(knots * 1.852), "length": number(p.get("length"), 1, 500),
+                      "speed": None if knots is None else round(knots * 1.852),
+                      "length": number(p.get("length"), 1, 500),
                       "way": way if way is not None else number(p.get("heading"), 0, 359.9)})
     return sorted(found, key=lambda s: -(s["length"] or 0))[:most]
 
@@ -73,7 +80,8 @@ class Ships:
 
     def load(self, spot):
         try:
-            ships = simplify(json.loads(download(SHIPS.format(*self.maps.edges(*spot)), 8_000_000, {"User-Agent": self.name})))
+            address = SHIPS.format(*self.maps.edges(*spot))
+            ships = simplify(json.loads(download(address, 8_000_000, {"User-Agent": self.name})))
         except Exception as exc:
             logging.info("ships: %s: %s", type(exc).__name__, exc)
             ships = None

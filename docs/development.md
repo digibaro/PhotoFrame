@@ -3,32 +3,59 @@
 A small Python web server for this Pi only, with Chromium full screen in front of it. The page is plain HTML, CSS and
 JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotocol and sgp4.
 
+To change something, start with [How do I change…](changing.md).
+
+## The program: `frame/`
+
 | File | Task |
 |---|---|
-| `frame/__main__.py` | Start, web server, slideshow, chosen folders |
-| `frame/browser.py` | Shows the browser and starts it again when it hangs; also the command `photoframe` |
-| `service/`, `tools/install_service.sh` | Running [under its own user](service.md) |
-| `frame/sources.py` | Reads pictures from Samba and Wikimedia, each group in its own thread; order and dates |
-| `frame/imaging.py` | Photo details (date, position, description), resizing and fitting |
-| `frame/memory.py` | Choices, place in each folder, dates and offline photos |
-| `frame/screen.py`, `sun.py` | Brightness, night hours, sunrise and sunset |
-| `frame/weather.py`, `news.py`, `status.py` | The other screens |
-| `frame/gallery.py` | Space, art and comics |
-| `frame/sky.py`, `stars.json` | The stars, planets and moon |
-| `frame/earth.py` | Film from the weather satellite |
-| `frame/planes.py`, `ships.py` | Planes nearby and their routes; ships in a few areas |
-| `frame/maps.py` | The dark maps for both |
-| `frame/games.py` | Photos and questions for the games; the games themselves are in `web/app.js` |
-| `frame/telegram.py`, `remote.py` | Photos sent by family; wishes from a phone, for which the page waits |
-| `frame/update.py` | Gets a newer version with git |
-| `frame/iss.py` | When the space station can be seen |
-| `frame/geo.py`, `tools/get_places.py` | Place names from a list on the Pi |
-| `web/` | The page; all texts are in `texts.js` |
+| `__main__.py` | Starts all parts and connects them |
+| `config.py` | Reads `config.toml` and `.env` |
+| `web.py` | The web server: a small function for each address |
+| `slideshow.py` | Which photo comes next |
+| `sources.py` | Reads pictures from Samba and Wikimedia, each group in its own thread; order and dates |
+| `folders.py` | The folders chosen on the screen |
+| `imaging.py` | Photo details (date, position, description), resizing and fitting |
+| `memory.py` | Choices, place in each folder, dates and offline photos |
+| `screen.py`, `sun.py` | Brightness, night hours, sunrise and sunset |
+| `weather.py`, `news.py`, `status.py` | The other screens |
+| `gallery.py`, `iss.py` | Space, art and comics; when the space station can be seen |
+| `sky.py`, `stars.json` | The stars, planets and moon |
+| `earth.py` | Film from the weather satellite |
+| `planes.py`, `ships.py`, `maps.py` | Planes nearby and their routes; ships in a few areas; the dark maps for both |
+| `games.py` | Photos and questions for the games |
+| `telegram.py`, `telegram_texts.py`, `remote.py` | Photos sent by family, what the bot says, and wishes from a phone |
+| `geo.py` | Place names from a list on the Pi, made by `tools/get_places.py` |
+| `update.py`, `power.py` | Gets a newer version with git; restarts the Pi or shuts it down |
+| `browser.py` | Shows the browser and starts it again when it hangs; also the command `photoframe` |
+
+`service/` and `tools/install_service.sh` are for running [under its own user](service.md).
+
+## The page: `web/`
+
+`index.html` has all screens and panels, `style.css` how they look, and `icons.css` the icons. In `web/js/`:
+
+| File | Task |
+|---|---|
+| `app.js` | The start, and what goes on all the time |
+| `common.js` | What the others use: what is on the screen now, texts, asking PhotoFrame, small helpers |
+| `texts.js` | All texts, Dutch and English |
+| `state.js` | Shows everything that was chosen |
+| `screens.js` | The table with all screens, and going from one to another |
+| `buttons.js` | The tables with what every button does |
+| `touch.js` | Taps, long presses, swipes and drags |
+| `panels.js`, `settings.js`, `groups.js`, `folders.js`, `family.js`, `power.js` | The menu and its panels |
+| `photos.js`, `zoom.js` | The slideshow and zooming in |
+| `clock.js`, `news.js`, `gallery.js`, `stars.js`, `earth.js`, `planes.js`, `ships.js`, `games.js`, `status.js` | The other screens |
+| `map.js` | What the planes and ships share |
+| `phone.js` | Wishes from a phone, for which the page waits |
 
 ## Data
 
 All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in each folder), `dates.db`, `stored.db`
-(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `maps/` (maps for the planes and ships), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser profile).
+(offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `maps/` (maps for the
+planes and ships), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser
+profile).
 
 ## Rules it keeps
 
@@ -43,8 +70,8 @@ All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in e
 
 ## Touch
 
-The desktop passes a touch on as a mouse. The page judges taps, long presses, swipes and drags itself (end of
-`web/app.js`), with room for an imprecise finger.
+The desktop passes a touch on as a mouse. The page judges taps, long presses, swipes and drags itself
+(`web/js/touch.js`), with room for an imprecise finger.
 
 ## Test
 
@@ -62,5 +89,5 @@ Give it another `port` in `test.toml` and open that address in a browser on the 
 
 ## Version
 
-`VERSION` in `frame/__init__.py`: year.month.number, for example 2026.12.21. Raise the number with every change that is
+`VERSION` in `frame/__init__.py`: year.month.number, for example 2026.12.24. Raise the number with every change that is
 delivered, and start at 01 in a new month.

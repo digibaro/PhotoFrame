@@ -13,7 +13,9 @@ from pathlib import Path
 
 from .sources import clean
 
-PIP = "import frame, sys, runpy; sys.argv = ['pip', 'install', '-q', '-r', sys.argv[1]]; runpy.run_module('pip', run_name='__main__')"
+# Two small programs, run by a Python of their own: getting the packages, and trying whether the new version starts
+PIP = ("import frame, sys, runpy; sys.argv = ['pip', 'install', '-q', '-r', sys.argv[1]]; "
+       "runpy.run_module('pip', run_name='__main__')")
 TRY = "import sys; from frame.__main__ import load_config; load_config(sys.argv[1] or None)"
 
 
@@ -24,7 +26,8 @@ class Problem(Exception):
 def home_page(base):
     """The public address of this program, for services that ask who made it; '' when it has none on GitHub."""
     try:
-        r = subprocess.run(["git", "-C", str(base), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=10)
+        r = subprocess.run(["git", "-C", str(base), "remote", "get-url", "origin"],
+                           capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     found = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", r.stdout.strip())
@@ -38,8 +41,8 @@ class Update:
         self.now = {"busy": "", "problem": "", "version": "", "news": [], "checked": False}
 
     def git(self, *args, binary=False):
-        r = subprocess.run(["git", "-C", str(self.base), *args], capture_output=True, stdin=subprocess.DEVNULL, timeout=120,
-                           env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        r = subprocess.run(["git", "-C", str(self.base), *args], capture_output=True, stdin=subprocess.DEVNULL,
+                           timeout=120, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
         if r.returncode:
             raise subprocess.CalledProcessError(r.returncode, args[0], stderr=r.stderr)
         return r.stdout if binary else r.stdout.decode("utf-8", "replace").strip()
@@ -117,5 +120,6 @@ class Update:
         return {"busy": "restart"}
 
     def python(self, code, value, cwd, timeout):
-        subprocess.run([sys.executable, "-c", code, str(value)], cwd=cwd, check=True, capture_output=True, timeout=timeout,
-                       stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONPATH": str(cwd), "PYTHONDONTWRITEBYTECODE": "1"})
+        env = {**os.environ, "PYTHONPATH": str(cwd), "PYTHONDONTWRITEBYTECODE": "1"}
+        subprocess.run([sys.executable, "-c", code, str(value)], cwd=cwd, env=env, check=True, timeout=timeout,
+                       capture_output=True, stdin=subprocess.DEVNULL)

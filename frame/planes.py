@@ -29,7 +29,8 @@ def simplify(raw, spot, most=60):
     """Planes in the air, the nearest first. Everything in it comes from outside."""
     found = []
     for a in raw.get("ac") or raw.get("aircraft") or []:
-        lat, lon, feet = number(a.get("lat"), -90, 90), number(a.get("lon"), -180, 180), number(a.get("alt_baro"), -2000, 100000)
+        lat, lon = number(a.get("lat"), -90, 90), number(a.get("lon"), -180, 180)
+        feet = number(a.get("alt_baro"), -2000, 100000)
         if lat is None or lon is None or feet is None:  # no position, or on the ground
             continue
         flight = str(a.get("flight") or "").strip().upper()
@@ -93,7 +94,8 @@ class Planes:
         try:
             r = json.loads(download(ROUTE + flight, 100_000))["response"]["flightroute"]
             town = lambda end: clean(r[end].get("municipality") or r[end].get("name") or "", 30)
-            found = {"from": town("origin"), "to": town("destination"), "airline": clean((r.get("airline") or {}).get("name") or "", 40)}
+            airline = clean((r.get("airline") or {}).get("name") or "", 40)
+            found = {"from": town("origin"), "to": town("destination"), "airline": airline}
         except Exception as exc:  # many flights are not in the list
             if getattr(exc, "code", 0) != 404:
                 logging.info("planes: route: %s", type(exc).__name__)

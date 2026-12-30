@@ -3,50 +3,39 @@ outside: it asks Telegram itself. Only people allowed on the screen can send; na
 are not trusted, and pictures are decoded and made again, without the place where they were taken."""
 import json
 import logging
-import queue
 import re
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import deque
+from collections import Counter, deque
 from datetime import datetime
 from pathlib import Path
 
 from .imaging import enlarge, prepare
 from .memory import write_json
 from .sources import Source, clean
+from .telegram_texts import KEYS, TEXTS
 
 API = "https://api.telegram.org"
 BIG = 20_000_000  # Telegram gives bots no larger files
-TEXTS = {
-    "nl": {"ask": "Hallo! Je aanvraag staat op de fotolijst. Zodra iemand daar op Toelaten tikt, krijg je bericht.",
-           "welcome": "Je kunt nu foto's sturen, met een tekstje erbij als je wilt. Stuur /weg om je laatste foto weer weg te halen.",
-           "thanks": "Dank je! Je foto komt op de fotolijst.", "only": "Alleen foto's werken hier. Stuur een foto, met een tekstje erbij als je wilt.",
-           "failed": "Deze foto kan ik niet lezen. Hij mag hoogstens 20 MB zijn.", "gone": "Je laatste foto is weggehaald.",
-           "none": "Er is geen foto van jou om weg te halen.", "remote": "Je kunt de fotolijst nu bedienen met de knoppen hieronder. Foto's sturen kan ook nog.",
-           "no remote": "Je kunt de fotolijst niet meer bedienen. Foto's sturen kan nog wel.", "done": "✓"},
-    "en": {"ask": "Hello! Your request is on the photo frame. You get a message as soon as somebody there taps Allow.",
-           "welcome": "You can send photos now, with a short text if you like. Send /undo to take your last photo away again.",
-           "thanks": "Thank you! Your photo will be on the photo frame.", "only": "Only photos work here. Send a photo, with a short text if you like.",
-           "failed": "I cannot read this photo. It can be 20 MB at most.", "gone": "Your last photo was taken away.",
-           "none": "There is no photo of yours to take away.", "remote": "You can control the photo frame now with the buttons below. You can still send photos.",
-           "no remote": "You can no longer control the photo frame. You can still send photos.", "done": "✓"},
-}
-KEYS = {  # the buttons on the phone of somebody who may control the frame
-    "nl": {"previous": "◀ Terug", "pause": "⏸ Pauze", "play": "▶ Verder", "next": "Volgende ⏩", "clock": "Weer", "photos": "Foto's", "space": "Ruimte",
-           "sky": "Sterren", "earth": "Aarde", "planes": "Vliegtuigen", "ships": "Schepen", "comics": "Strips", "art": "Kunst", "games": "Spelletjes", "news": "Nieuws", "status": "Status"},
-    "en": {"previous": "◀ Back", "pause": "⏸ Pause", "play": "▶ Play", "next": "Next ⏩", "clock": "Weather", "photos": "Photos", "space": "Space",
-           "sky": "Stars", "earth": "Earth", "planes": "Planes", "ships": "Ships", "comics": "Comics", "art": "Art", "games": "Games", "news": "News", "status": "Status"},
-}
 STEER = ("previous", "pause", "play", "next")
 DAY = 86400
+TROUBLES = {401: "token refused", 404: "token refused", 409: "used by another program"}  # by the code of Telegram
 LATE = 60  # seconds; an older wish, from when the Pi was off, is not done any more
 
 
 def plain(text):
     return "".join(c for c in text.lower() if c.isalpha())
+
+
+def file_of(m):
+    """The photo in a message, in the largest size, or a picture sent as a file; '' when there is none."""
+    if m.get("photo"):
+        return max(m["photo"], key=lambda p: p.get("width", 0) * p.get("height", 0))["file_id"]
+    document = m.get("document") or {}
+    return document["file_id"] if str(document.get("mime_type", "")).startswith("image/") else ""
 
 
 class Refused(Exception):
@@ -90,7 +79,8 @@ class Family(Source):
     # ---- Telegram ----
 
     def open(self, address, most, body=None, timeout=20):
-        req = urllib.request.Request(f"{API}/{address}", body, {"User-Agent": "PhotoFrame/0.1", "Content-Type": "application/json"})
+        headers = {"User-Agent": "PhotoFrame/0.1", "Content-Type": "application/json"}
+        req = urllib.request.Request(f"{API}/{address}", body, headers)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 data = r.read(most + 1)
@@ -106,7 +96,8 @@ class Family(Source):
         return data
 
     def call(self, method, patience=20, /, **values):
-        return json.loads(self.open(f"bot{self.token}/{method}", 5_000_000, json.dumps(values).encode(), patience))["result"]
+        answer = self.open(f"bot{self.token}/{method}", 5_000_000, json.dumps(values).encode(), patience)
+        return json.loads(answer)["result"]
 
     def say(self, person, text, language="nl", **more):
         try:
@@ -121,12 +112,14 @@ class Family(Source):
             try:
                 self.name = self.name or clean(self.call("getMe")["username"], 40)
                 patience = 0 if self.trouble else 50  # after trouble: hear at once that it works again
-                for update in self.call("getUpdates", 65, offset=self.book["next"], limit=20, timeout=patience, allowed_updates=["message"]):
+                updates = self.call("getUpdates", 65, offset=self.book["next"], limit=20, timeout=patience,
+                                    allowed_updates=["message"])
+                for update in updates:
                     self.take(update)
                 failed, self.trouble = 0, ""
                 continue
             except Refused as exc:
-                self.trouble = {401: "token refused", 404: "token refused", 409: "used by another program"}.get(exc.code, "not reachable")
+                self.trouble = TROUBLES.get(exc.code, "not reachable")
                 logging.warning("%s", exc)
                 wait = exc.wait
             except Exception as exc:  # only the kind: a message could contain the token
@@ -158,47 +151,64 @@ class Family(Source):
             self.say(person, "failed", self.book["people"][person]["language"])
 
     def message(self, m):
-        sender = m.get("from") or {}
-        if (m.get("chat") or {}).get("type") != "private" or sender.get("is_bot") or not isinstance(sender.get("id"), int):
+        sender, chat = m.get("from") or {}, m.get("chat") or {}
+        if chat.get("type") != "private" or sender.get("is_bot") or not isinstance(sender.get("id"), int):
             return
         person = str(sender["id"])
         if person in self.book["blocked"]:
             return
         language = "nl" if str(sender.get("language_code") or self.language()).startswith("nl") else "en"
-        name = clean(" ".join(str(sender.get(k) or "") for k in ("first_name", "last_name")), 30) or "?"
         known = self.book["people"].get(person)
+        text, file = str(m.get("text") or ""), file_of(m)
         if not known:
-            with self.lock:
-                waiting = self.book["waiting"]
-                if person not in waiting and len(waiting) >= self.most_waiting:  # requests of more than a day old make room
-                    for old in [i for i, w in waiting.items() if time.time() - w.get("time", 0) > DAY]:
-                        del waiting[old]
-                if person in waiting or len(waiting) >= self.most_waiting:
-                    return
-                waiting[person] = {"time": int(time.time()), "name": name, "user": clean(sender.get("username") or "", 32), "language": language}
-            return self.say(person, "ask", language)
-        text = str(m.get("text") or "")
-        if text.split("@")[0].strip().lower() in ("/weg", "/undo"):
-            mine = [p for p in self.book["photos"] if p["person"] == person]
-            if mine:
-                self.drop([mine[-1]["id"]])
-            return self.say(person, "gone" if mine else "none", language)
-        if text and known.get("control"):
-            keys = KEYS[known["language"]]
-            wish = next((k for k in (*STEER, *self.screens) if plain(keys[k]) == plain(text)), "")
-            if not wish:
-                return self.say(person, "remote", known["language"], reply_markup=self.keyboard(known["language"]))
-            if time.time() - int(m.get("date") or 0) > LATE:
+            self.ask_to_join(person, sender, language)
+        elif text.split("@")[0].strip().lower() in ("/weg", "/undo"):
+            self.undo(person, language)
+        elif text and known.get("control"):
+            self.steer(person, known["language"], text, int(m.get("date") or 0))
+        elif not file:
+            self.say(person, "welcome" if text.startswith("/") else "only", language)
+        else:
+            self.receive(person, known["name"], m, file)
+            album = m.get("media_group_id")
+            if not album or album not in self.thanked:  # once for photos sent together
+                self.thanked.append(album)
+                self.say(person, "thanks", language)
+
+    def ask_to_join(self, person, sender, language):
+        """Somebody new comes on the list of the screen, where they are allowed or refused."""
+        with self.lock:
+            waiting = self.book["waiting"]
+            if person in waiting:
                 return
+            if len(waiting) >= self.most_waiting:  # requests of more than a day old make room
+                for old in [i for i, w in waiting.items() if time.time() - w.get("time", 0) > DAY]:
+                    del waiting[old]
+            if len(waiting) >= self.most_waiting:
+                return
+            name = " ".join(str(sender.get(k) or "") for k in ("first_name", "last_name"))
+            waiting[person] = {"time": int(time.time()), "name": clean(name, 30) or "?",
+                               "user": clean(sender.get("username") or "", 32), "language": language}
+        self.say(person, "ask", language)
+
+    def undo(self, person, language):
+        mine = [p for p in self.book["photos"] if p["person"] == person]
+        if mine:
+            self.drop([mine[-1]["id"]])
+        self.say(person, "gone" if mine else "none", language)
+
+    def steer(self, person, language, text, sent):
+        """A tap on one of the buttons on the phone; for any other text the buttons are sent again."""
+        keys = KEYS[language]
+        wish = next((k for k in (*STEER, *self.screens) if plain(keys[k]) == plain(text)), "")
+        if not wish:
+            self.say(person, "remote", language, reply_markup=self.keyboard(language))
+        elif time.time() - sent <= LATE:
             self.remote(wish)
-            return self.say(person, "done")
-        file, document = "", m.get("document") or {}
-        if m.get("photo"):
-            file = max(m["photo"], key=lambda p: p.get("width", 0) * p.get("height", 0))["file_id"]
-        elif str(document.get("mime_type", "")).startswith("image/"):
-            file = document["file_id"]
-        if not file:
-            return self.say(person, "welcome" if text.startswith("/") else "only", language)
+            self.say(person, "done")
+
+    def receive(self, person, name, m, file):
+        """Get a photo from Telegram and keep it, made again as a new JPEG."""
         path = self.call("getFile", file_id=file)["file_path"]
         if not re.fullmatch(r"[\w./-]+", path) or ".." in path:
             raise ValueError("strange file name")
@@ -207,11 +217,7 @@ class Family(Source):
             body = enlarge(data, 2000)
         except Exception as exc:  # Pillow's is also an OSError, and those are tried again
             raise ValueError("not a picture") from exc
-        self.keep(person, known["name"], clean(m.get("caption") or "", 200), int(m.get("date") or time.time()), body)
-        album = m.get("media_group_id")
-        if not album or album not in self.thanked:  # once for photos sent together
-            self.thanked.append(album)
-            self.say(person, "thanks", language)
+        self.keep(person, name, clean(m.get("caption") or "", 200), int(m.get("date") or time.time()), body)
 
     # ---- photos ----
 
@@ -257,8 +263,9 @@ class Family(Source):
         base, _ = prepare(self.file(photo["id"]).read_bytes(), self.cfg["width"], self.cfg["height"])
         self.seen[photo["id"]] = time.monotonic()
         day = datetime.fromtimestamp(photo["time"]).date().isoformat()
-        return {"base": base, "info": {"by": photo["name"], "text": photo["text"], "taken": day, "photo": photo["id"]}, "key": str(photo["id"]),
-                "group": self.id, "turn": turn, "order": "", "local": True}
+        info = {"by": photo["name"], "text": photo["text"], "taken": day, "photo": photo["id"]}
+        return {"base": base, "info": info, "key": str(photo["id"]), "group": self.id, "turn": turn, "order": "",
+                "local": True}
 
     def first(self):
         """A photo asked for with a tap, also when the group is off, or one that just came in: before all others."""
@@ -326,16 +333,19 @@ class Family(Source):
                 return False
             found["control"] = on = not found.get("control")
             self.save()
-        markup = self.keyboard(found["language"]) if on else {"remove_keyboard": True}
-        threading.Thread(target=self.say, args=(person, "remote" if on else "no remote", found["language"]), kwargs={"reply_markup": markup}, daemon=True).start()
+        text, language = "remote" if on else "no remote", found["language"]
+        markup = self.keyboard(language) if on else {"remove_keyboard": True}
+        threading.Thread(target=self.say, args=(person, text, language), kwargs={"reply_markup": markup},
+                         daemon=True).start()
         return True
 
     def report(self):
         with self.lock:
-            count = lambda person: sum(p["person"] == person for p in self.book["photos"])
-            return {"bot": self.name, "trouble": self.trouble, "news": self.news,
-                    "waiting": [{"id": i, "name": p["name"], "user": p["user"]} for i, p in self.book["waiting"].items()],
-                    "people": [{"id": i, "name": p["name"], "user": p["user"], "photos": count(i), "control": bool(p.get("control"))} for i, p in self.book["people"].items()]}
+            photos = Counter(photo["person"] for photo in self.book["photos"])
+            waiting = [{"id": id_, "name": p["name"], "user": p["user"]} for id_, p in self.book["waiting"].items()]
+            people = [{"id": id_, "name": p["name"], "user": p["user"], "photos": photos[id_],
+                       "control": bool(p.get("control"))} for id_, p in self.book["people"].items()]
+            return {"bot": self.name, "trouble": self.trouble, "news": self.news, "waiting": waiting, "people": people}
 
     def allow(self, person):
         with self.lock:
@@ -347,7 +357,8 @@ class Family(Source):
         return True
 
     def deny(self, person):
-        """Somebody who asks is ignored from now on. Somebody who could send loses that, with the photos, and can ask again."""
+        """Somebody who asks is ignored from now on. Somebody who could send loses that, with the photos,
+        and can ask again."""
         with self.lock:
             if person not in self.book["waiting"] and person not in self.book["people"]:
                 return False

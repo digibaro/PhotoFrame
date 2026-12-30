@@ -2,6 +2,7 @@ import calendar
 import io
 import json
 import os
+import re
 import socket
 import subprocess
 import tempfile
@@ -17,26 +18,31 @@ from unittest import mock
 from PIL import Image
 
 from frame import weather
-from frame.__main__ import Folders, Pool, load_config, make_handler, power
 from frame.browser import Browser
+from frame.config import load_config
 from frame.earth import FRAMES, STEP, Earth
+from frame.folders import Folders
 from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, orbit, read_quote
 from frame.games import Games
 from frame.imaging import FORMATS, date_from_name, description, enlarge, exif_date, header_date, prepare, show
 from frame.iss import look, passes, satellite
-from frame.memory import Bookmarks, Choices, Dates, Store
+from frame.memory import OPTIONS, Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
 from frame.maps import Maps, on_map
 from frame.planes import Planes, simplify
+from frame.power import power
 from frame.remote import Remote
 from frame.screen import Screen
 from frame.status import reachable, read_wifi, status
 from frame.ships import Ships, simplify as simplify_ships
 from frame.sky import DATA, DARK, Spot, full_moon, moon, rises, sky_map
+from frame.slideshow import Pool
 from frame.sun import daylight, sun_times
 from frame.sources import Samba, clean
-from frame.telegram import KEYS, Family, Refused
+from frame.telegram import Family, Refused
+from frame.telegram_texts import KEYS
 from frame.update import Update, home_page
+from frame.web import Parts, make_handler
 
 
 def picture(w, h, kind="JPEG", mode="RGB", exif=None):
@@ -797,7 +803,7 @@ class Safety(unittest.TestCase):
         cfg = {"port": 0, "width": 800, "height": 480, "screens": ["photos"], "change_seconds": {}}
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), mock.MagicMock())
         cfg["port"] = self.port = self.server.server_address[1]
-        self.server.RequestHandlerClass = make_handler(cfg=cfg, **parts)
+        self.server.RequestHandlerClass = make_handler(Parts(cfg=cfg, **parts))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -849,6 +855,65 @@ class Safety(unittest.TestCase):
             self.assertEqual(file.read_text().count("Image.open("), 1 if file.name == "imaging.py" else 0, f"{file.name}: use open_picture()")
 
 
+class Page(unittest.TestCase):
+    """Finds typing mistakes in the page, that you would otherwise only see on the screen."""
+    WEB = Path(__file__).parent.parent / "web"
+
+    def setUp(self):
+        self.html = (self.WEB / "index.html").read_text()
+        self.scripts = {p.name: p.read_text() for p in (self.WEB / "js").glob("*.js")}
+
+    def texts(self, language):
+        """The names of the texts in one language."""
+        body = self.scripts["texts.js"].split(f"\n  {language}: {{", 1)[1].split("\n  },", 1)[0]
+        without_texts = re.sub(r"`[^`]*`|\"[^\"]*\"", "''", body)
+        return re.findall(r"\b([a-z]\w*):", without_texts)  # with a capital: translations of names
+
+    def test_imports_exist(self):
+        for name, text in self.scripts.items():
+            for wanted, file in re.findall(r"import \{([^}]*)\} from \"\./(\w+\.js)\"", text):
+                self.assertIn(file, self.scripts, name)
+                exported = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", self.scripts[file], re.M)
+                for item in re.findall(r"\w+", wanted):
+                    self.assertIn(item, exported, f"{name} imports it from {file}")
+                    used = re.sub(r"(?s)import \{.*?\} from .*?;", "", text)
+                    self.assertRegex(used, rf"(?<![\w.]){re.escape(item)}\b", f"{name} does not use it")
+
+    def test_every_button_does_something(self):
+        actions = self.scripts["buttons.js"]
+        by_id = re.findall(r"^  \"([\w-]+)\":", actions, re.M)
+        by_data = re.findall(r"^  (\w+): ", actions.split("const byData", 1)[1], re.M)
+        for button in re.findall(r"<button[^>]*>", self.html):
+            id_ = re.search(r"\bid=\"([\w-]+)\"", button)
+            data = re.findall(r"data-(\w+)=", button)
+            self.assertTrue(id_ and id_[1] in by_id or set(data) & set(by_data), button)
+        for id_ in by_id:
+            self.assertIn(f'id="{id_}"', self.html)
+
+    def test_ids_exist(self):
+        ids = re.findall(r"\bid=\"([\w-]+)\"", self.html)
+        self.assertEqual(len(ids), len(set(ids)))
+        for name, text in self.scripts.items():
+            for id_ in re.findall(r"\$\(\"#([\w-]+)", text):
+                self.assertIn(id_, ids, name)
+
+    def test_texts_exist_in_both_languages(self):
+        dutch, english = self.texts("nl"), self.texts("en")
+        self.assertGreater(len(dutch), 100)
+        self.assertEqual(set(dutch) ^ set(english), set())
+        for name in re.findall(r"data-t=\"(\w+)\"", self.html):
+            self.assertIn(name, dutch)
+
+    def test_every_screen_is_known_everywhere(self):
+        screens = set(OPTIONS["view"])
+        table = self.scripts["screens.js"].split("const SCREENS = {", 1)[1].split("\n};", 1)[0]
+        self.assertEqual(set(re.findall(r"^  (\w+): \{", table, re.M)), screens)
+        for screen in screens - {"photos"}:
+            self.assertIn(f'id="{screen}"', self.html)
+        for language in KEYS.values():
+            self.assertLessEqual(screens, set(language))
+
+
 class BrowserPart(unittest.TestCase):
     def setUp(self):
         self.process, self.report = mock.Mock(**{"poll.return_value": None}), None
@@ -876,10 +941,10 @@ class BrowserPart(unittest.TestCase):
 
     def test_power(self):
         no, yes = mock.Mock(returncode=1, stderr="no"), mock.Mock(returncode=0)
-        with mock.patch("frame.__main__.subprocess.run", side_effect=[no, yes]) as run:
+        with mock.patch("frame.power.subprocess.run", side_effect=[no, yes]) as run:
             self.assertTrue(power("reboot"))
         self.assertEqual([c.args[0][0] for c in run.call_args_list], ["systemctl", "systemd-run"])
-        with mock.patch("frame.__main__.subprocess.run", return_value=no):
+        with mock.patch("frame.power.subprocess.run", return_value=no):
             self.assertFalse(power("reboot"))
 
 
