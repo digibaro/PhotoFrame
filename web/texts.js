@@ -2,7 +2,7 @@
 export const texts = {
   nl: {
     locale: "nl-NL", languageName: "Nederlands",
-    pictures: "Fotogroepen", folder: "Map kiezen", clock: "Klok en weer", showPhotos: "Foto's tonen", overlay: "Klok", caption: "Bijschrift",
+    pictures: "Fotogroepen", folder: "Map kiezen", showPhotos: "Foto's tonen", overlay: "Klok", overWeather: "Weer", caption: "Bijschrift",
     every: "Elke", language: "Taal", close: "PhotoFrame sluiten", power: "Aan / uit",
     previous: "Terug", pause: "Pauze", play: "Verder", next: "Volgende",
     internet: "Internet", share: "Netwerkmap", done: "Klaar", cancel: "Annuleren",
@@ -75,7 +75,7 @@ export const texts = {
   },
   en: {
     locale: "en-GB", languageName: "English",
-    pictures: "Picture groups", folder: "Choose folder", clock: "Clock and weather", showPhotos: "Show photos", overlay: "Clock", caption: "Caption",
+    pictures: "Picture groups", folder: "Choose folder", showPhotos: "Show photos", overlay: "Clock", overWeather: "Weather", caption: "Caption",
     every: "Every", language: "Language", close: "Close PhotoFrame", power: "Power",
     previous: "Back", pause: "Pause", play: "Play", next: "Next",
     internet: "Internet", share: "Share", done: "Done", cancel: "Cancel",

@@ -25,7 +25,7 @@
 <img class="photo" alt="">
 <p id="message"></p>
 <p id="caption"></p>
-<div id="overlay" hidden><div id="over-time"></div><div id="over-date"></div></div>
+<div id="overlay" hidden><div id="over-weather" hidden><svg><use></use></svg><span></span></div><div id="over-time"></div><div id="over-date"></div></div>
 
 <div id="clock" hidden>
   <div class="now">
@@ -109,7 +109,7 @@
   <div class="row">
     <button data-open="pictures" data-icon="image-multiple" data-t="pictures"></button>
     <button id="choose-folder" data-icon="folder-open" data-t="folder"></button>
-    <button id="view" data-icon="weather-partly-cloudy"></button>
+    <button id="view" data-icon="image" data-t="showPhotos"></button>
     <button data-pick="seconds" data-icon="timer-outline"><span data-t="every"></span> <span id="seconds"></span></button>
   </div>
   <div class="row" id="photo-buttons">
@@ -119,8 +119,9 @@
     <button id="delete" data-icon="delete" hidden></button>
     <button id="next" data-icon="chevron-right" data-t="next"></button>
   </div>
-  <div class="row">
+  <div class="row" id="toggles">
     <button id="over" data-icon="clock-outline"><span data-t="overlay"></span><small></small></button>
+    <button id="over-sky" data-icon="weather-partly-cloudy"><span data-t="overWeather"></span><small></small></button>
     <button id="captions" data-icon="subtitles-outline"><span data-t="caption"></span><small></small></button>
     <button data-open="settings" data-t="settings" data-icon="cog"></button>
     <button data-open="power" data-t="power" data-icon="power"></button>

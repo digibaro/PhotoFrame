@@ -204,3 +204,7 @@ button.on, button.main { border-color: #fff; background: #1f5fa8; }
 .person b, .person small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person small { font-size: 15px; color: #c3ccd6; }
 .person button { flex: 0 0 150px; min-height: 62px; font-size: 18px; }
+#over-weather { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font: 700 50px/1 sans-serif; }
+#over-weather svg { width: 68px; height: 68px; filter: drop-shadow(0 0 4px rgb(0 0 0 / .8)); }
+#toggles { gap: 14px; }
+#toggles button { font-size: 20px; }

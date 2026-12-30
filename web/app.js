@@ -151,7 +151,15 @@ function showState({ asked = posts, ...s }) {
   drawFamily(before);
   const photos = view === "photos";
   const over = s.overlay === "on";
-  $("#overlay").hidden = !over || !photos;
+  const overSky = s.overlay_weather === "on";
+  $("#overlay").hidden = !photos;
+  $("#over-time").hidden = $("#over-date").hidden = !over;
+  $("#over-sky").hidden = !photos;
+  $("#over-sky").classList.toggle("on", overSky);
+  $("#over-sky small").textContent = overSky ? t.on : t.off;
+  drawOverSky();
+  if (photos && overSky && !skyShown) getWeather(); // from now on it keeps itself up to date
+  skyShown = photos && overSky;
   $("#over").hidden = !photos;
   $("#over").classList.toggle("on", over);
   $("#over small").textContent = over ? t.on : t.off;
@@ -163,8 +171,7 @@ function showState({ asked = posts, ...s }) {
   $("#pause").hidden = !photos;
   drawDelete();
   $("#zoom-in").hidden = !photos && view !== "comics";
-  $("#view").textContent = photos ? t.clock : t.showPhotos;
-  $("#view").dataset.icon = photos ? "weather-partly-cloudy" : "image";
+  $("#view").hidden = photos;
 }
 
 /* ---- photos ---- */
@@ -417,7 +424,7 @@ function drawNight(before) {
 
 /* ---- clock and weather ---- */
 
-let weather = null, weatherTimer;
+let weather = null, weatherTimer, skyShown = false;
 const icon = (id) => {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -438,8 +445,18 @@ function drawTime() {
   setText("#date", now.toLocaleDateString(t.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 }
 
+function drawOverSky() { // over the photos; nothing is better than the weather of hours ago
+  const w = weather?.data, box = $("#over-weather");
+  box.hidden = state?.overlay_weather !== "on" || !w || weather.place !== state.place || weather.age > 10800;
+  if (box.hidden) return;
+  const [, day, night] = weatherKind(w.now.code);
+  box.querySelector("use").setAttribute("href", "#i-" + (w.now.day ? day : night));
+  setText("#over-weather span", degrees(w.now.temp));
+}
+
 function drawWeather() {
   const w = weather?.data;
+  drawOverSky();
   $("#clock-note").textContent = weather && !weather.clock_ok ? t.clockUnsure : "";
   $(".current").hidden = !w;
   $("#days").replaceChildren();
@@ -476,7 +493,7 @@ function drawWeather() {
 
 async function getWeather() {
   clearTimeout(weatherTimer);
-  if (view !== "clock") return;
+  if (view !== "clock" && !(view === "photos" && state?.overlay_weather === "on")) return;
   try {
     weather = await api("/api/weather");
     if (weather.place !== state?.place) weather = null;
@@ -1199,8 +1216,9 @@ async function press(b) {
     enlargeComic(!$("#comics").classList.contains("large"));
     open("");
   } else if (b.id === "zoom-in") startZoom();
-  else if (b.id === "view") await setView(view === "photos" ? "clock" : "photos");
+  else if (b.id === "view") await setView("photos");
   else if (b.id === "language") showState(await post("language", state.language === "nl" ? "en" : "nl"));
+  else if (b.id === "over-sky") showState(await post("overlay_weather", state.overlay_weather === "on" ? "off" : "on"));
   else if (b.id === "over") showState(await post("overlay", state.overlay === "on" ? "off" : "on"));
   else if (b.id === "captions") showState(await post("captions", state.captions ? "off" : "on"));
   else if (b.id === "deep") { deep = !deep; drawExplorer(); }

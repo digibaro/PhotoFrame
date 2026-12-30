@@ -19,11 +19,12 @@ Which screens there are, and their order, is set in [config.toml](configuration.
 |---|---|
 | Picture groups (Fotogroepen) | Internet groups and share folders on or off. **Remove** takes a chosen folder off the list, never off the server; after that, **Remove all** (Alles weghalen) takes off all of them. Folders from `config.toml` stay |
 | Choose folder (Map kiezen) | Browse the shares and show one folder or several |
-| Clock and weather (Klok en weer) | Full-screen clock with the forecast |
+| Show photos (Foto's tonen) | On the other screens: back to the photos |
 | Every ... (Elke ...) | Time per photo, 5 seconds to 10 minutes |
 | Back, Pause, Next | Steer the slideshow |
 | Zoom in (Inzoomen) | See below |
 | Clock (Klok) | Time and date in the corner of the photos |
+| Weather (Weer) | Weather icon and temperature in that corner, above the clock; also without the clock. For the town of the weather screen. Nothing is shown when the weather is more than 3 hours old |
 | Caption (Bijschrift) | Description, date, place and folder; for internet pictures title, maker and licence |
 | Delete (Verwijderen) | Only while a photo from Telegram is shown: deletes it from the Pi. Tap twice |
 | Settings (Instellingen) | See below |

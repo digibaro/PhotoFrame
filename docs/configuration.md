@@ -116,7 +116,7 @@ Flowers = ["Category:Featured pictures of flowers"]
 | EUMETSAT | Requests for satellite pictures, always the same area; day and night, about 10 MB a day. Not when you leave `earth` out |
 | Telegram | Requests for new messages and answers to the senders, only when a token is set |
 | Wikimedia Commons | Requests for pictures, when an internet group is on |
-| Open-Meteo.com | The coordinates of the chosen town, while the weather is shown |
+| Open-Meteo.com | The coordinates of the chosen town, while the weather is shown, also over the photos |
 | The news feeds | Requests for headlines and pictures, while the news is shown |
 | The space and comic feeds, The Space Devs, CelesTrak, Rijksmuseum, The Met, Wikiquote | Requests for pictures and texts, while such a screen is shown and every half hour in advance, so that it opens quickly. Not for screens you leave out |
 
