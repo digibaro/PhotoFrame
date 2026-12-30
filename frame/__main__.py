@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import VERSION
+from .browser import Browser
 from .earth import Earth
 from .gallery import Galleries
 from .games import SIZES, Games
@@ -216,6 +217,8 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
                 if self.headers.get("X-Frame-App") != "1":
                     return self.reply({"error": "forbidden"}, code=403)
                 return self.reply(folders.browse(parse_qs(url.query).get("path", [""])[0]))
+            if url.path == "/api/alive":  # for frame/browser.py
+                return self.reply({"page_seconds_ago": pool.beat and round(time.monotonic() - pool.beat, 1)})
             if url.path == "/api/news":
                 return self.reply(news.get())
             if url.path == "/news-picture":
@@ -371,32 +374,21 @@ def make_handler(pool, cfg, choices, folders, weather, news, galleries, earth, s
 
 
 def power(action):
-    """Restart or shut down. Through the user's service manager, because that is
-    allowed without root, also when the frame was started over SSH."""
+    """Restart or shut down the Pi; action: reboot or poweroff."""
     logging.info("power: %s", action)
-    try:
-        r = subprocess.run(["systemd-run", "--user", "--wait", "--quiet", "--collect",
-                            "systemctl", "--no-ask-password", action],
-                           capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        logging.warning("power: %s", exc)
-        return False
-    if r.returncode:
+    command = ["systemctl", "--no-ask-password", action]
+    # The first way works for the service (docs/service.md). The second is for your own account:
+    # its service manager is allowed to do it, also when the frame was started over SSH.
+    for way in (command, ["systemd-run", "--user", "--wait", "--quiet", "--collect", *command]):
+        try:
+            r = subprocess.run(way, capture_output=True, text=True, timeout=20)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            logging.warning("power: %s", exc)
+            continue
+        if r.returncode == 0:
+            return True
         logging.warning("power: %s", r.stderr.strip()[:200])
-    return r.returncode == 0
-
-
-def start_browser(port):
-    env = dict(os.environ)
-    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    env.setdefault("WAYLAND_DISPLAY", "wayland-0")
-    return subprocess.Popen(
-        ["chromium", "--kiosk", "--ozone-platform=wayland", "--no-first-run",
-         "--noerrdialogs", "--disable-pinch", "--overscroll-history-navigation=0",
-         "--password-store=basic", "--disk-cache-size=1000000", "--disable-sync",
-         "--disable-features=Translate",  # otherwise it offers to translate the page
-         f"--user-data-dir={BASE / 'data' / 'chromium'}", f"http://127.0.0.1:{port}/"],
-        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return False
 
 
 class Folders:
@@ -501,56 +493,6 @@ class Folders:
         self.save()
 
 
-class Browser:
-    """Keeps the page on the screen. Chromium sometimes hangs on a white window,
-    for example at boot, so it is restarted when the page stops reporting."""
-    first_limits = (40, 60, 90, 120)  # seconds for the page to appear, per attempt
-    silent_limit = 60                 # the page reports every 10 seconds
-
-    def __init__(self, port, pool):
-        self.port, self.pool, self.attempt = port, pool, 0
-        self.start()
-
-    def start(self):
-        self.pool.beat = None
-        self.started = time.monotonic()
-        self.loaded = False
-        self.process = start_browser(self.port)
-
-    def stop(self):
-        if self.process.poll() is None:
-            self.process.terminate()
-            try:
-                self.process.wait(8)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait(8)
-
-    def check(self):
-        """Restart the browser if needed; return False when it was closed normally."""
-        now, beat, code = time.monotonic(), self.pool.beat, self.process.poll()
-        if beat and not self.loaded:
-            self.loaded, self.attempt = True, 0
-            logging.info("browser: page shown after %d s", beat - self.started)
-        if code == 0 and self.loaded:
-            return False
-        if code is not None:
-            why = f"stopped with code {code}"
-        elif beat and now - beat > self.silent_limit:
-            why = "the page stopped responding"
-        elif not beat and now - self.started > self.first_limits[min(self.attempt, 3)]:
-            why = "the page did not appear"
-        else:
-            return True
-        logging.warning("browser: %s; starting it again", why)
-        self.stop()
-        if code is not None:
-            time.sleep(min(30, 2 + 5 * self.attempt))  # do not spin if it cannot start
-        self.attempt += 1
-        self.start()
-        return True
-
-
 def main():
     ap = argparse.ArgumentParser(prog="frame")
     ap.add_argument("--config")
@@ -622,7 +564,7 @@ def main():
         threading.Thread(target=family.poll, args=(stop,), daemon=True).start()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
-    browser = None if args.no_browser else Browser(cfg["port"], pool)
+    browser = None if args.no_browser else Browser(cfg["port"], BASE / "data" / "chromium", lambda: pool.beat)
     try:
         while not stop.wait(1):
             screen.tick()

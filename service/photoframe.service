@@ -1,0 +1,41 @@
+# PhotoFrame under its own user. Installed by tools/install_service.sh; see docs/service.md
+[Unit]
+Description=PhotoFrame, digital picture frame
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=photoframe
+Group=photoframe
+# to set the brightness of the screen
+SupplementaryGroups=video
+WorkingDirectory=/opt/photoframe
+ExecStart=/opt/photoframe/.venv/bin/python -m frame --no-browser
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+SyslogIdentifier=photoframe
+UMask=0077
+
+# It can write only in its own folder, and never become another user
+ProtectSystem=strict
+ReadWritePaths=/opt/photoframe
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+# Not ProtectKernelTunables: that would also block the brightness
+
+[Install]
+WantedBy=multi-user.target

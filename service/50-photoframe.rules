@@ -1,0 +1,13 @@
+// Installed by tools/install_service.sh, which fills in DESKTOP_USER; see docs/service.md
+polkit.addRule(function (action, subject) {
+  // The buttons to restart and shut down the Pi
+  if (subject.user == "photoframe" && [
+    "org.freedesktop.login1.reboot", "org.freedesktop.login1.reboot-multiple-sessions",
+    "org.freedesktop.login1.power-off", "org.freedesktop.login1.power-off-multiple-sessions",
+  ].indexOf(action.id) >= 0) return polkit.Result.YES;
+
+  // The user of the desktop can start and stop PhotoFrame, and nothing else
+  if (subject.user == "DESKTOP_USER" && action.id == "org.freedesktop.systemd1.manage-units"
+      && action.lookup("unit") == "photoframe.service"
+      && ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) return polkit.Result.YES;
+});

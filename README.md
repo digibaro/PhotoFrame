@@ -69,6 +69,7 @@ tools/add_icon.sh                       # optional: icon on the desktop and in t
 - [Photos from family](docs/telegram.md): making a Telegram bot
 - [Configuration](docs/configuration.md): `config.toml` and `.env`
 - [Touchscreen repair](touch-repair/README.md): separate, optional service for when touch does not work after a boot
+- [Own user](docs/service.md): run PhotoFrame apart from your own account
 - [Development](docs/development.md): how it is built, files, tests, versions
 
 ## Sources

@@ -32,6 +32,8 @@ Other screens may need another `width` and `height` in `config.toml`; the menus 
 
 Without `config.toml` it shows only internet pictures.
 
+Recommended after that: let it run [under its own user](service.md). It then uses the settings in `/opt/photoframe`.
+
 ## Start at boot
 
 Add this line to `~/.config/labwc/autostart`, with the full path of your folder:
@@ -56,6 +58,8 @@ git pull --ff-only
 .venv/bin/pip install -r requirements.txt
 ./start.sh
 ```
+
+When it runs under its own user: `git pull --ff-only`, `sudo tools/install_service.sh` and `./start.sh`.
 
 A new version can have new screens. When `config.toml` has its own `screens` line, add them there; the names are in
 [config.example.toml](../config.example.toml).

@@ -1,4 +1,10 @@
-pillow
-pillow-heif
-smbprotocol
-sgp4
+# Exact versions, so that every installation gets what was tested. To renew: change a number, install, run the tests.
+pillow==13.0.0
+pillow-heif==1.9.0
+smbprotocol==1.18.0
+sgp4==2.27
+# used by smbprotocol
+cffi==2.1.1
+cryptography==51.0.1
+pycparser==3.12
+pyspnego==0.13.0

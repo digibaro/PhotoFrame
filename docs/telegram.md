@@ -39,6 +39,7 @@ screen. Tap it again to take the buttons away. Nobody can do this before you all
 the phone.
 
 - Buttons gone, or a new screen missing? Send the bot any message, for example `menu`, and it sends them again.
+- At most five people can wait for **Allow**. When the list is full, requests of more than a day old make room.
 - A wish also wakes the screen at night.
 - What was sent while the Pi was off, or more than a minute ago, is not done any more.
 

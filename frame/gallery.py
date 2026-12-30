@@ -68,8 +68,8 @@ class Kept:
             self.next_try = time.monotonic() + (self.retry if value is None else self.fresh)
 
 
-def feed_pictures(data, source):
-    """The pictures in an RSS or Atom feed."""
+def feed_pictures(data, source, attached=False):
+    """The pictures in an RSS or Atom feed. attached: rather the attached picture than the one in the text."""
     items = []
     for e in ET.fromstring(data).iter():
         if e.tag.rsplit("}", 1)[-1] not in ("item", "entry"):
@@ -85,8 +85,9 @@ def feed_pictures(data, source):
                 hint = re.search(r'\btitle="([^"]*)"', image[0])
                 note = clean(hint[1], 400) if hint else ""
         for k in e:
-            if not url and k.tag.rsplit("}", 1)[-1] == "enclosure" and (k.get("type") or "").startswith("image"):
-                url = (k.get("url") or "")[:1000]
+            if (attached or not url) and k.tag.rsplit("}", 1)[-1] == "enclosure" and (k.get("type") or "").startswith("image") and k.get("url"):
+                url = k.get("url")[:1000]
+                break
         if url:
             items.append({"title": re.sub(r"(?i)^\(comic\)\s*", "", clean(found.get("title", ""), 150)), "note": note, "source": source, "url": url,
                           "time": seconds(found.get("pubDate") or found.get("published") or found.get("updated")),
@@ -97,7 +98,8 @@ def feed_pictures(data, source):
 
 
 class Feeds:
-    def __init__(self, feeds):
+    def __init__(self, feeds, attached=False):
+        self.attached = attached
         self.feeds = {clean(k, 40): str(v) for k, v in feeds.items()}
         self.found = {}
 
@@ -105,7 +107,7 @@ class Feeds:
         good = 0
         for name, url in self.feeds.items():
             try:
-                self.found[name] = feed_pictures(download(url, 5_000_000), name)
+                self.found[name] = feed_pictures(download(url, 5_000_000), name, self.attached)
                 good += 1
             except Exception as exc:  # the other feeds still count
                 logging.warning("feed: %s: %s: %s", name, type(exc).__name__, exc)
@@ -267,7 +269,7 @@ class Galleries:
     def __init__(self, cfg, place, spots):
         """`place` gives the name of the chosen town, `spots` knows where the towns are."""
         self.place, self.spots = place, spots
-        self.space_feeds = Kept("space pictures", Feeds(cfg.get("space", {}).get("feeds", {})).load, 6 * 3600)
+        self.space_feeds = Kept("space pictures", Feeds(cfg.get("space", {}).get("feeds", {}), attached=True).load, 6 * 3600)
         self.comic_feeds = Kept("comics", Feeds(cfg.get("comics", {}).get("feeds", {})).load, 2 * 3600)
         self.launches = Kept("launches", launches, 3600)
         self.orbit = Kept("space station", lambda: orbit(Path(cfg["data"]) / "iss.json"), 12 * 3600)

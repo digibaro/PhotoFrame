@@ -1,6 +1,11 @@
 #!/bin/sh
 # Stop PhotoFrame:  ./stop.sh     Only look whether it runs:  ./stop.sh --check
 cd "$(dirname "$0")" || exit 1
+if systemctl is-active -q photoframe.service 2>/dev/null; then  # it runs under its own user; see docs/service.md
+  [ "$1" = "--check" ] && exit 0
+  /usr/local/bin/photoframe stop && echo "PhotoFrame is stopped."
+  exit
+fi
 here=$(pwd -P)
 found=""
 for pid in $(pgrep -u "$(id -u)" -f '^\.venv/bin/python -m frame$'); do  # only the copy in this folder

@@ -9,11 +9,19 @@ from pillow_heif import register_heif_opener
 register_heif_opener()
 Image.MAX_IMAGE_PIXELS = 120_000_000
 
+# Only these are opened. Pillow knows many more, and for EPS it even starts another program (Ghostscript).
+FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF", "HEIF", "AVIF")
+
 FITS = ("auto", "whole", "fill")
 MAX_CROP = 0.25  # "auto" fills the screen when at most this part would be cut off
 CAMERA_TEXT = re.compile(r"\W*(olympus|sony dsc|dcim|digital camera|samsung|minolta|konica|kodak|"
                          r"exif|default|untitled|screenshot|(img|dsc|dscn|p|pict)[_-]?\d+)", re.I)
 NAME_DATE = re.compile(r"(?<!\d)((?:19|20)\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)")
+
+
+def open_picture(data):
+    """Every picture from a share, the internet or a phone must be opened with this."""
+    return Image.open(io.BytesIO(data), formats=FORMATS)
 
 
 def exif_date(value):
@@ -76,7 +84,7 @@ def description(im, exif):
 
 def load(data, size, behind="black"):
     """Return (the upright picture, its details). Large JPEGs may come smaller, but not below `size`."""
-    with Image.open(io.BytesIO(data)) as im:
+    with open_picture(data) as im:
         if im.width * im.height > Image.MAX_IMAGE_PIXELS:
             raise ValueError("picture is too large")
         details = {"taken": "", "spot": None, "text": ""}
@@ -116,7 +124,7 @@ def prepare(data, width, height):
 
 def show(base, width, height, fit="auto"):
     """Make the picture for the screen from what prepare() returned."""
-    im = Image.open(io.BytesIO(base)).convert("RGB")
+    im = open_picture(base).convert("RGB")
     screen, ratio = width / height, im.width / im.height
     cut = 1 - min(screen, ratio) / max(screen, ratio)
     if fit == "fill" or (fit == "auto" and cut <= MAX_CROP):
@@ -135,4 +143,4 @@ def show(base, width, height, fit="auto"):
 
 def header_date(data):
     """The date taken from (the first part of) a file; '' if it has none."""
-    return taken(Image.open(io.BytesIO(data)).getexif())
+    return taken(open_picture(data).getexif())

@@ -41,6 +41,7 @@ KEYS = {  # the buttons on the phone of somebody who may control the frame
            "sky": "Stars", "earth": "Earth", "planes": "Planes", "ships": "Ships", "comics": "Comics", "art": "Art", "games": "Games", "news": "News", "status": "Status"},
 }
 STEER = ("previous", "pause", "play", "next")
+DAY = 86400
 LATE = 60  # seconds; an older wish, from when the Pi was off, is not done any more
 
 
@@ -169,9 +170,12 @@ class Family(Source):
         if not known:
             with self.lock:
                 waiting = self.book["waiting"]
+                if person not in waiting and len(waiting) >= self.most_waiting:  # requests of more than a day old make room
+                    for old in [i for i, w in waiting.items() if time.time() - w.get("time", 0) > DAY]:
+                        del waiting[old]
                 if person in waiting or len(waiting) >= self.most_waiting:
                     return
-                waiting[person] = {"name": name, "user": clean(sender.get("username") or "", 32), "language": language}
+                waiting[person] = {"time": int(time.time()), "name": name, "user": clean(sender.get("username") or "", 32), "language": language}
             return self.say(person, "ask", language)
         text = str(m.get("text") or "")
         if text.split("@")[0].strip().lower() in ("/weg", "/undo"):

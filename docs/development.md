@@ -5,7 +5,9 @@ JavaScript without a build step. Python packages: Pillow, pillow-heif, smbprotoc
 
 | File | Task |
 |---|---|
-| `frame/__main__.py` | Start, web server, slideshow, chosen folders, browser watchdog |
+| `frame/__main__.py` | Start, web server, slideshow, chosen folders |
+| `frame/browser.py` | Shows the browser and starts it again when it hangs; also the command `photoframe` |
+| `service/`, `tools/install_service.sh` | Running [under its own user](service.md) |
 | `frame/sources.py` | Reads pictures from Samba and Wikimedia, each group in its own thread; order and dates |
 | `frame/imaging.py` | Photo details (date, position, description), resizing and fitting |
 | `frame/memory.py` | Choices, place in each folder, dates and offline photos |
@@ -31,6 +33,7 @@ All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in e
 ## Rules it keeps
 
 - The web server listens on 127.0.0.1 only, checks the `Host` header, and accepts changes only with its own header.
+- Pictures are only opened with `open_picture()`, which knows the normal photo formats and no others.
 - Shares are only read. Only shares named in `config.toml` can be opened.
 - An update is tried in a folder of its own first, and never overwrites changed files.
 - With the phone only people allowed on the screen can steer; closing and shutting down are not possible.

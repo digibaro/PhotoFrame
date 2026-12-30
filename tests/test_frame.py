@@ -8,17 +8,21 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
 from PIL import Image
 
 from frame import weather
-from frame.__main__ import Folders, Pool, load_config
+from frame.__main__ import Folders, Pool, load_config, make_handler, power
+from frame.browser import Browser
 from frame.earth import FRAMES, STEP, Earth
 from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, orbit, read_quote
 from frame.games import Games
-from frame.imaging import date_from_name, description, enlarge, exif_date, header_date, prepare, show
+from frame.imaging import FORMATS, date_from_name, description, enlarge, exif_date, header_date, prepare, show
 from frame.iss import look, passes, satellite
 from frame.memory import Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
@@ -316,6 +320,8 @@ class GalleryScreens(unittest.TestCase):
         a, b = feed_pictures(self.FEED, "S")
         self.assertEqual((a["url"], a["note"], a["time"]), ("https://x.nl/a.png?a=1&b=2", "Grap & meer", 1798189200))
         self.assertEqual((b["title"], b["url"], b["note"]), ("Foto", "https://x.nl/b.jpg", ""))
+        a, b = feed_pictures(self.FEED, "S", attached=True)  # ESO has only a small preview in the text
+        self.assertEqual((a["url"], a["note"], b["url"]), ("https://x.nl/big.png", "Grap & meer", "https://x.nl/b.jpg"))
 
     def test_one_feed_away(self):
         f = Feeds({"A": "https://a", "B": "https://b"})
@@ -556,6 +562,10 @@ class FamilyPhotos(unittest.TestCase):
         for person in range(20, 40):
             self.send(person)
         self.assertEqual(len(self.f.book["waiting"]), 5)
+        next(iter(self.f.book["waiting"].values()))["time"] -= 90_000  # more than a day ago: makes room
+        first = next(iter(self.f.book["waiting"]))
+        self.f.message({"chat": {"type": "private"}, "from": {"id": 987654, "first_name": "New"}, "text": "hi"})
+        self.assertEqual((len(self.f.book["waiting"]), first in self.f.book["waiting"], "987654" in self.f.book["waiting"]), (5, False, True))
 
     def test_undo_limit_and_bad_files(self):
         self.f = self.family(most=2)
@@ -773,6 +783,104 @@ class GamePhotos(unittest.TestCase):
         self.assertEqual(self.g.take()["info"], {"folder": "f"})
         self.g.recent = [("a", "\\\\s\\f\\1.jpg")]
         self.assertIsNone(self.g.take())
+
+
+class Safety(unittest.TestCase):
+    """What keeps strangers out. When one of these fails, do not deliver that version."""
+
+    def setUp(self):
+        parts = {name: mock.MagicMock() for name in ("pool", "choices", "folders", "weather", "news", "galleries", "earth", "sky", "planes",
+                                                     "ships", "games", "family", "remote", "update", "screen", "on_exit")}
+        self.pool, self.folders, self.on_exit = parts["pool"], parts["folders"], parts["on_exit"]
+        self.pool.beat = None
+        self.folders.browse.return_value = {"folders": ["Zomer"]}
+        cfg = {"port": 0, "width": 800, "height": 480, "screens": ["photos"], "change_seconds": {}}
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), mock.MagicMock())
+        cfg["port"] = self.port = self.server.server_address[1]
+        self.server.RequestHandlerClass = make_handler(cfg=cfg, **parts)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def ask(self, path, method="GET", **headers):
+        request = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method,
+                                         headers={k.replace("_", "-"): v for k, v in headers.items()})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as r:
+                return r.status, r.read(), r.headers
+        except urllib.error.HTTPError as exc:
+            with exc:
+                return exc.code, exc.read(), exc.headers
+
+    def test_other_address_is_refused(self):  # a website that pretends to be on this Pi
+        for method in ("GET", "POST"):
+            self.assertEqual(self.ask("/api/alive", method, Host="evil.example", X_Frame_App="1")[0], 403)
+
+    def test_changes_need_the_header_of_the_page(self):
+        self.assertEqual(self.ask("/api/exit", "POST")[0], 403)
+        self.on_exit.assert_not_called()
+        self.assertEqual(self.ask("/api/exit", "POST", X_Frame_App="1")[0], 200)
+        self.on_exit.assert_called_once()
+        self.assertEqual(self.ask("/api/browse")[0], 403)
+        self.assertEqual(self.ask("/api/browse", X_Frame_App="1")[0], 200)
+
+    def test_only_the_files_of_the_page(self):
+        code, _, headers = self.ask("/")
+        self.assertEqual((code, headers["Content-Security-Policy"]), (200, "default-src 'self'"))
+        for path in ("/.env", "/../.env", "/%2e%2e/.env", "/config.toml", "/data/state.json"):
+            self.assertNotEqual(self.ask(path)[0], 200, path)
+
+    def test_browser_part_hears_from_the_page(self):
+        self.assertEqual(json.loads(self.ask("/api/alive")[1]), {"page_seconds_ago": None})
+        self.ask("/", X_Frame_App="1")
+        self.assertLess(json.loads(self.ask("/api/alive")[1])["page_seconds_ago"], 5)
+
+    def test_only_normal_picture_formats(self):
+        with mock.patch("subprocess.check_call") as program:
+            for kind in ("EPS", "PCX", "TGA", "PPM"):
+                with self.assertRaises(OSError, msg=kind):
+                    enlarge(picture(50, 50, kind))
+            program.assert_not_called()
+        for kind in (*FORMATS, "MPO"):  # MPO: a JPEG with a second picture in it, from some phones
+            self.assertTrue(enlarge(picture(50, 50, kind)), kind)
+
+    def test_every_picture_is_opened_safely(self):
+        for file in (Path(__file__).parent.parent / "frame").glob("*.py"):
+            self.assertEqual(file.read_text().count("Image.open("), 1 if file.name == "imaging.py" else 0, f"{file.name}: use open_picture()")
+
+
+class BrowserPart(unittest.TestCase):
+    def setUp(self):
+        self.process, self.report = mock.Mock(**{"poll.return_value": None}), None
+        patch = mock.patch("frame.browser.start_chromium", return_value=self.process)
+        self.started = patch.start()
+        self.addCleanup(patch.stop)
+        self.b = Browser(1, "x", lambda: self.report)
+
+    def test_shown_then_closed(self):
+        self.report = time.monotonic()
+        self.assertTrue(self.b.check())
+        self.process.poll.return_value = 0
+        self.assertFalse(self.b.check())
+
+    def test_starts_again(self):
+        self.report = self.b.started - 100  # from the browser before
+        self.assertTrue(self.b.check())
+        self.assertFalse(self.b.loaded)
+        self.b.started -= 45
+        self.assertTrue(self.b.check())  # no page after 40 seconds
+        self.assertEqual(self.started.call_count, 2)
+        self.b.started, self.report = time.monotonic() - 100, time.monotonic() - 70
+        self.b.check()  # the page is silent
+        self.assertEqual(self.started.call_count, 3)
+
+    def test_power(self):
+        no, yes = mock.Mock(returncode=1, stderr="no"), mock.Mock(returncode=0)
+        with mock.patch("frame.__main__.subprocess.run", side_effect=[no, yes]) as run:
+            self.assertTrue(power("reboot"))
+        self.assertEqual([c.args[0][0] for c in run.call_args_list], ["systemctl", "systemd-run"])
+        with mock.patch("frame.__main__.subprocess.run", return_value=no):
+            self.assertFalse(power("reboot"))
 
 
 class Updating(unittest.TestCase):

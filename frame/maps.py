@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from .imaging import open_picture
 from .news import download
 
 TILES = "https://tile.openstreetmap.org/{}/{}/{}.png"
@@ -68,12 +69,12 @@ class Maps:
                  for row in range(max(0, top // TILE), min(2 ** zoom - 1, (top + height - 1) // TILE) + 1)]
         sheet = Image.new("L", self.size)
         for col, row in tiles:
-            with Image.open(io.BytesIO(download(TILES.format(zoom, col % 2 ** zoom, row), 1_000_000, NAME))) as tile:
+            with open_picture(download(TILES.format(zoom, col % 2 ** zoom, row), 1_000_000, NAME)) as tile:
                 sheet.paste(tile.convert("RGB").convert("L"), (col * TILE - left, row * TILE - top))
         dark = ImageOps.colorize(ImageOps.invert(sheet), "#0b1420", "#a9c0dc", mid="#2c3f57", midpoint=90)
         for col, row in tiles if sea else []:
             try:
-                with Image.open(io.BytesIO(download(MARKS.format(zoom, col % 2 ** zoom, row), 1_000_000, NAME))) as tile:
+                with open_picture(download(MARKS.format(zoom, col % 2 ** zoom, row), 1_000_000, NAME)) as tile:
                     marks = tile.convert("RGBA")
                 dark.paste(marks, (col * TILE - left, row * TILE - top), marks)
             except Exception as exc:  # the map is useful without them
