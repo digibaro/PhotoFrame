@@ -115,8 +115,8 @@ def logo(data, width=288, height=160):
     im = open_picture(data)
     im.draft("RGB", (width, height))
     im = im.convert("RGBA")
-    corner = im.getpixel((0, 0))
-    if corner[3] == 255 and im.getpixel((im.width - 1, im.height - 1))[:3] == corner[:3]:
+    corner, opposite = im.getpixel((0, 0)), im.getpixel((im.width - 1, im.height - 1))
+    if min(corner[3], opposite[3]) == 255 and all(abs(a - b) < 12 for a, b in zip(corner, opposite)):
         behind, room = corner[:3], 0
     else:
         seen = [grey for grey, alpha in zip(im.convert("L").resize((40, 40)).tobytes(),

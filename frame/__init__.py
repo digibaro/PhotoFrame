@@ -1,6 +1,6 @@
 import socket
 
-VERSION = "2027.01.04"  # year.month.number; the number goes up with every change in that month
+VERSION = "2027.01.06"  # year.month.number; the number goes up with every change in that month
 
 # Try IPv4 first and IPv6 after it. When IPv6 is set up on a network but does
 # not work, every request would otherwise wait for a timeout first.

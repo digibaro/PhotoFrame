@@ -93,5 +93,5 @@ Give it another `port` in `test.toml` and open that address in a browser on the 
 
 ## Version
 
-`VERSION` in `frame/__init__.py`: year.month.number, for example 2027.01.04. Raise the number with every change that is
+`VERSION` in `frame/__init__.py`: year.month.number, for example 2027.01.06. Raise the number with every change that is
 delivered, and start at 01 in a new month.
