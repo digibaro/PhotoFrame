@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from .imaging import logo
-from .news import clean, download, download_from
+from .news import clean, download_from
 
 MOST = 60  # stations in one list
 
@@ -86,7 +86,10 @@ class Stations:
 
     def load(self, logo_id, address):
         try:
-            body = logo(download(address, 3_000_000))
+            data, found_at = download_from(address, 3_000_000)
+            if found_at.endswith("/removed.png"):  # imgur sends a picture with "no longer available"
+                raise ValueError("removed")
+            body = logo(data)
             self.folder.mkdir(parents=True, exist_ok=True)
             part = self.file(logo_id).with_suffix(".part")
             part.write_bytes(body)

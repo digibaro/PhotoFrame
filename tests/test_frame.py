@@ -425,7 +425,7 @@ class Radio(unittest.TestCase):
 
     def test_logo_is_got_once(self):
         stop = threading.Event()
-        with mock.patch("frame.stations.download", return_value=picture(300, 300)) as get:
+        with mock.patch("frame.stations.download_from", return_value=(picture(300, 300), "https://een/logo.png")) as get:
             self.s.run(stop)
             self.s.run(stop)
             get.assert_called_once()
@@ -437,9 +437,10 @@ class Radio(unittest.TestCase):
     def test_logo_that_fails(self):
         stop = threading.Event()
         stop.set()
-        with mock.patch("frame.stations.download", side_effect=OSError):
-            self.s.run(stop)
-        self.assertEqual((self.s.get("radio")["busy"], self.s.get("radio")["stations"][0]["logo"]), (False, ""))
+        for answer in ({"side_effect": OSError}, {"return_value": (picture(300, 300), "https://i.imgur.com/removed.png")}):
+            with mock.patch("frame.stations.download_from", **answer):
+                self.s.run(stop)
+            self.assertEqual((self.s.get("radio")["busy"], self.s.get("radio")["stations"][0]["logo"]), (False, ""))
 
     def test_white_logo_gets_something_dark_behind_it(self):
         for colour, light in (((255, 255, 255, 255), False), ((200, 0, 0, 255), True)):

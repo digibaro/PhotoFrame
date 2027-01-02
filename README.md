@@ -1,7 +1,7 @@
 # PhotoFrame
 
 A digital picture frame for a Raspberry Pi with a touchscreen. It shows your own photos from a
-Samba share and free pictures from Wikimedia Commons, and has screens for the weather, the news,
+Samba share and free pictures from Wikimedia Commons, and has screens for radio, TV, the weather, the news,
 space, the stars, the earth from a satellite, planes nearby, ships, art, comics, games and the state of the Pi. Family can send photos to it. The screen texts are in Dutch (default) or English.
 
 ![A picture from Wikimedia Commons with the weather and the clock](docs/images/photo-clock.png)
@@ -9,6 +9,10 @@ space, the stars, the earth from a satellite, planes nearby, ships, art, comics,
 | Clock and weather | Space |
 |---|---|
 | ![Clock and weather](docs/images/weather.png) | ![Space](docs/images/space.png) |
+
+| Radio | TV |
+|---|---|
+| ![Radio](docs/images/radio.png) | ![TV](docs/images/tv.png) |
 
 | Stars | Earth |
 |---|---|
@@ -33,6 +37,7 @@ space, the stars, the earth from a satellite, planes nearby, ships, art, comics,
 - **Captions** with description, date, place and folder; place names are looked up on the Pi itself
 - **Photos from family**, optional: people you allow send them with [Telegram](docs/telegram.md), and they appear at once
 - **Swipe** between TV, radio, weather, photos, space, stars, earth, planes, ships, comics, art, games and news, in the order you choose
+- **Radio and TV**: 28 Dutch radio stations and 19 free TV channels; the radio goes on behind the photos
 - **Weather** with a forecast, air quality and pollen; the temperature and the clock can also be shown over the photos
 - **Space**: recent telescope pictures, the next rocket launch, and when the ISS can be seen above your town
 - **Stars**: a map of the sky above your town tonight, with constellations, planets and the moon, calculated on the Pi
@@ -77,7 +82,7 @@ tools/add_icon.sh                       # optional: icon on the desktop and in t
 
 - Pictures: [Wikimedia Commons](https://commons.wikimedia.org), licence shown with each picture
 - Weather: [Open-Meteo.com](https://open-meteo.com), CC BY 4.0; air quality and pollen: CAMS ENSEMBLE data provider, through Open-Meteo
-- Radio and TV: the free live streams of the broadcasters, straight from them; logos belong to them and are not in this project
+- Radio and TV: the free live streams of the broadcasters, straight from them; names and logos, also in the pictures above, belong to them
 - Planes: [adsb.fi](https://adsb.fi), for personal use; routes: [adsbdb.com](https://www.adsbdb.com), route data by David Taylor and Jim Mason;
   map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - Ships: [Open Waters AIS](https://openwaters.io/ais/), free for non-commercial use, with data of [AISHub](https://www.aishub.net) contributors;
