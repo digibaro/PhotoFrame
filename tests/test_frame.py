@@ -24,7 +24,7 @@ from frame.earth import FRAMES, STEP, Earth
 from frame.folders import Folders
 from frame.gallery import DAYS, Art, Feeds, Galleries, Kept, feed_pictures, orbit, read_quote
 from frame.games import Games
-from frame.imaging import FORMATS, date_from_name, description, enlarge, exif_date, header_date, prepare, show
+from frame.imaging import FORMATS, date_from_name, description, enlarge, exif_date, header_date, logo, prepare, show
 from frame.iss import look, passes, satellite
 from frame.memory import OPTIONS, Bookmarks, Choices, Dates, Store
 from frame.news import News, parse, public
@@ -37,6 +37,7 @@ from frame.status import reachable, read_wifi, status
 from frame.ships import Ships, simplify as simplify_ships
 from frame.sky import DATA, DARK, Spot, full_moon, moon, rises, sky_map
 from frame.slideshow import Pool
+from frame.stations import Stations, one_quality
 from frame.sun import daylight, sun_times
 from frame.sources import Samba, clean
 from frame.telegram import Family, Refused
@@ -393,12 +394,71 @@ class GalleryScreens(unittest.TestCase):
             get.assert_called_once()
 
 
+class Radio(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.s = Stations({"radio": {"stations": {
+            "Een": ["https://een/mp3", "https://een/logo.png"], "Twee": "http://twee", "Fout": "file:///etc/passwd"}}}, folder.name)
+
+    def test_list(self):
+        with self.assertLogs(level="WARNING"):
+            Stations({"tv": {"channels": {"Fout": "javascript:alert(1)"}}}, "/nowhere")
+        found = self.s.get("radio")["stations"]
+        self.assertEqual([(s["name"], s["url"], s["logo"]) for s in found], [("Een", "https://een/mp3", ""), ("Twee", "http://twee", "")])
+        self.assertEqual(self.s.get("tv")["stations"], [])
+
+    def test_one_quality_for_the_screen(self):
+        part = lambda height, more="": f'#EXT-X-STREAM-INF:BANDWIDTH={height}000,RESOLUTION=9x{height}{more}\n{height}/a.m3u8\n'
+        text = ('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="a.m3u8"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="b",URI="b.m3u8"\n'
+                + part(240) + part(1080) + part(480, ',AUDIO="b",SUBTITLES="s"') + part(720))
+        self.assertEqual(one_quality(text, "https://tv/live/index.m3u8", 480).splitlines(), [
+            "#EXTM3U", '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="b",URI="https://tv/live/b.m3u8"',
+            '#EXT-X-STREAM-INF:BANDWIDTH=480000,RESOLUTION=9x480,AUDIO="b"', "https://tv/live/480/a.m3u8"])
+        self.assertIn("https://tv/240/a.m3u8", one_quality(part(240) + part(144), "https://tv/", 480))
+        self.assertTrue(one_quality("#EXTM3U\n#EXTINF:4,\n1.ts", "https://tv/x.m3u8", 480).endswith("\nhttps://tv/x.m3u8\n"))
+
+    def test_only_streams_of_the_list(self):
+        with mock.patch("frame.stations.download_from") as get:
+            self.assertIsNone(self.s.stream("tv", "https://other"))
+            get.assert_not_called()
+
+    def test_logo_is_got_once(self):
+        stop = threading.Event()
+        with mock.patch("frame.stations.download", return_value=picture(300, 300)) as get:
+            self.s.run(stop)
+            self.s.run(stop)
+            get.assert_called_once()
+        logo_id = self.s.get("radio")["stations"][0]["logo"]
+        self.assertEqual(Image.open(io.BytesIO(self.s.picture(logo_id))).size, (288, 160))
+        for strange in ("", "../state", "0" * 16):
+            self.assertIsNone(self.s.picture(strange))
+
+    def test_logo_that_fails(self):
+        stop = threading.Event()
+        stop.set()
+        with mock.patch("frame.stations.download", side_effect=OSError):
+            self.s.run(stop)
+        self.assertEqual((self.s.get("radio")["busy"], self.s.get("radio")["stations"][0]["logo"]), (False, ""))
+
+    def test_white_logo_gets_something_dark_behind_it(self):
+        for colour, light in (((255, 255, 255, 255), False), ((200, 0, 0, 255), True)):
+            im = Image.new("RGBA", (100, 50), (0, 0, 0, 0))
+            im.paste(colour, (20, 10, 80, 40))
+            buf = io.BytesIO()
+            im.save(buf, "PNG")
+            corner = Image.open(io.BytesIO(logo(buf.getvalue()))).convert("L").getpixel((1, 1))
+            self.assertEqual(corner > 128, light)
+
+
 class Config(unittest.TestCase):
     def test_change_minutes(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "c.toml"
             path.write_text("[change_minutes]\nart = 0\nspace = 0.01\n")
             self.assertEqual(load_config(path)["change_seconds"], {"space": 6, "art": 0, "comics": 300})
+            path.write_text('screens = ["news", "status", "nothing", "news"]')  # as in settings of before 2027
+            self.assertEqual(load_config(path)["screens"], ["photos", "news"])
 
 
 class Stars(unittest.TestCase):
@@ -796,7 +856,7 @@ class Safety(unittest.TestCase):
 
     def setUp(self):
         parts = {name: mock.MagicMock() for name in ("pool", "choices", "folders", "weather", "news", "galleries", "earth", "sky", "planes",
-                                                     "ships", "games", "family", "remote", "update", "screen", "on_exit")}
+                                                     "ships", "stations", "games", "family", "remote", "update", "screen", "on_exit")}
         self.pool, self.folders, self.on_exit = parts["pool"], parts["folders"], parts["on_exit"]
         self.pool.beat = None
         self.folders.browse.return_value = {"folders": ["Zomer"]}
@@ -832,7 +892,7 @@ class Safety(unittest.TestCase):
 
     def test_only_the_files_of_the_page(self):
         code, _, headers = self.ask("/")
-        self.assertEqual((code, headers["Content-Security-Policy"]), (200, "default-src 'self'"))
+        self.assertEqual((code, headers["Content-Security-Policy"]), (200, "default-src 'self'; media-src 'self' http: https: blob:"))
         for path in ("/.env", "/../.env", "/%2e%2e/.env", "/config.toml", "/data/state.json"):
             self.assertNotEqual(self.ask(path)[0], 200, path)
 
@@ -911,7 +971,7 @@ class Page(unittest.TestCase):
         for screen in screens - {"photos"}:
             self.assertIn(f'id="{screen}"', self.html)
         for language in KEYS.values():
-            self.assertLessEqual(screens, set(language))
+            self.assertLessEqual(screens - {"status"}, set(language))  # the status is only in the settings
 
 
 class BrowserPart(unittest.TestCase):

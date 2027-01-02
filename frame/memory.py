@@ -16,7 +16,8 @@ DELAYS = (5, 10, 15, 30, 60, 120, 300, 600)  # seconds, offered on the screen
 STORES = (0, 100, 300, 1000)                 # photos to keep on the Pi
 OPTIONS = {  # name: allowed values, the first one is the default
     "language": ("nl", "en"),
-    "view": ("photos", "clock", "space", "sky", "earth", "planes", "ships", "comics", "art", "games", "news", "status"),
+    "view": ("photos", "clock", "radio", "tv", "space", "sky", "earth", "planes", "ships", "comics", "art", "games",
+             "news", "status"),
     "order": tuple(ORDERS),
     "fit": FITS,
     "transition": ("fade", "slide", "zoom", "none"),
@@ -27,6 +28,7 @@ OPTIONS = {  # name: allowed values, the first one is the default
     "sun": ("off", "on"),              # the brightness follows the sun
 }
 NUMBERS = {  # name: lowest, highest, step, default
+    "volume": (0, 100, 5, 50),         # percent, of radio and TV
     "brightness": (10, 100, 10, 100),  # percent
     "evening": (10, 100, 10, 40),
     "dim_level": (2, 50, 2, 4),

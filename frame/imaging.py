@@ -110,6 +110,27 @@ def enlarge(data, most=3200, behind="black"):
     return buf.getvalue()
 
 
+def logo(data, width=288, height=160):
+    """A logo in the middle of a tile, as PNG. Around it: the colour of its corner, or what it is best seen on."""
+    im = open_picture(data)
+    im.draft("RGB", (width, height))
+    im = im.convert("RGBA")
+    corner = im.getpixel((0, 0))
+    if corner[3] == 255 and im.getpixel((im.width - 1, im.height - 1))[:3] == corner[:3]:
+        behind, room = corner[:3], 0
+    else:
+        seen = [grey for grey, alpha in zip(im.convert("L").resize((40, 40)).tobytes(),
+                                            im.getchannel("A").resize((40, 40)).tobytes()) if alpha > 128]
+        white = sum(grey > 235 for grey in seen) > 0.6 * len(seen)  # a white logo needs something dark behind it
+        behind, room = (35, 44, 55) if white else (255, 255, 255), 12
+    front = ImageOps.contain(im, (width - 2 * room, height - 2 * room), Image.Resampling.LANCZOS)
+    tile = Image.new("RGB", (width, height), behind)
+    tile.paste(front, ((width - front.width) // 2, (height - front.height) // 2), front)
+    buf = io.BytesIO()
+    tile.save(buf, "PNG")
+    return buf.getvalue()
+
+
 def prepare(data, width, height):
     """Return (a smaller upright JPEG that still covers the screen, the photo's details)."""
     im, details = load(data, (width * 2, height * 2))

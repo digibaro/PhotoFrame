@@ -4,11 +4,11 @@ Names are given as on the English screen, with the Dutch name in brackets.
 
 ## Screens
 
-Swipe between twelve screens. PhotoFrame always starts with the photos.
+Swipe between thirteen screens. PhotoFrame always starts with the photos.
 
-| Clock and weather | **Photos** | Space | Stars | Earth | Planes | Ships | Comics | Art | Games | News | Status |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x | left 6x | left 7x | left 8x | left 9x | left 10x |
+| TV | Radio | Clock and weather | **Photos** | Space | Stars | Earth | Planes | Ships | Comics | Art | Games | News |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| right 3x | right 2x | swipe right | start | swipe left | left 2x | left 3x | left 4x | left 5x | left 6x | left 7x | left 8x | left 9x |
 
 Which screens there are, and their order, is set in [config.toml](configuration.md). Dots at the bottom show where you are. Tap a screen for the menu; the news has a
 **Menu** button. The menu closes by itself after 15 seconds.
@@ -17,11 +17,14 @@ Which screens there are, and their order, is set in [config.toml](configuration.
 
 ![The menu on the photo screen](images/menu.png)
 
+The other screens show only the buttons that do something there: always **Settings** and **Power**, **Back** and **Next** for space,
+comics and art, **Zoom in** for comics, and **Picture groups** for the games, which take their photos from them. Swipe to go
+back to the photos.
+
 | Button | What it does |
 |---|---|
 | Picture groups (Fotogroepen) | Internet groups and share folders on or off. **Remove** takes a chosen folder off the list, never off the server; after that, **Remove all** (Alles weghalen) takes off all of them. Folders from `config.toml` stay |
 | Choose folder (Map kiezen) | Browse the shares and show one folder or several |
-| Show photos (Foto's tonen) | On the other screens: back to the photos |
 | Every ... (Elke ...) | Time per photo, 5 seconds to 10 minutes |
 | Back, Pause, Next | Steer the slideshow |
 | Zoom in (Inzoomen) | See [Zoom in](#zoom-in) |
@@ -129,7 +132,28 @@ the others, and the next one comes by itself after 5 minutes, but not while you 
 
 For space and art, **Back** and **Next** in the menu do the same. The times are set in [config.toml](configuration.md).
 
+## Radio and TV
+
+Tap a station to hear or see it. Tap the same radio station again to stop it.
+
+- **Radio** goes on while you look at the other screens. TV stops when you leave its screen; starting one stops the other.
+- While something plays, the menu of every screen has a row with **Stop** and the volume.
+- TV fills the screen. Tap it for the menu, with **Back** and **Next** for another channel. At night the screen stays on while
+  you watch; after 4 hours without a touch TV stops.
+- PhotoFrame picks the quality that fits the screen. NH and AT5 only send full HD with 50 pictures per second; that is heavy for a
+  Pi 4, so those may run less smoothly.
+- When a stream stops, PhotoFrame connects again by itself. After a restart radio and TV are off.
+
+The sound goes to the output that is chosen on the desktop of the Pi: the headphone jack, HDMI or a Bluetooth speaker. The
+7" touchscreen has no speaker. The volume on the screen comes on top of that of the desktop: turn the last one up when it stays
+too soft.
+
+NPO 1, 2 and 3, RTL and SBS are not there: they can only be watched with their own apps and sites. Other stations can be
+added in [config.toml](configuration.md#radio-and-tv).
+
 ## Status
+
+Open it with **Status** in the [settings](#settings). **Done** (Klaar) goes back to the settings; a swipe goes to the photos.
 
 The Wi-Fi signal is **good** from -60 dBm, **average** from -70 dBm, **bad** below that, and **none** without Wi-Fi.
 Closer to 0 is stronger. It is measured again every 10 seconds.

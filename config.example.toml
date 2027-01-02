@@ -6,7 +6,7 @@ height = 480
 port = 8080              # only reachable from this Pi
 
 # The screens from left to right; leave out what you do not want. It starts with the photos.
-screens = ["clock", "photos", "space", "sky", "earth", "planes", "ships", "comics", "art", "games", "news", "status"]
+screens = ["tv", "radio", "clock", "photos", "space", "sky", "earth", "planes", "ships", "comics", "art", "games", "news"]
 
 [change_minutes]         # when the next one comes by itself; 0 = never, only with the buttons
 space = 2
@@ -29,6 +29,57 @@ rescan_minutes = 60
 "Amsterdam" = [52.38, 4.79, 11]
 "Westerschelde" = [51.40, 3.80, 10]
 "Waddenzee" = [53.12, 5.05, 10]
+
+[radio.stations]         # name = "address of the stream", or name = ["address", "address of a logo"]
+"NPO Radio 1" = ["https://icecast.omroep.nl/radio1-bb-mp3", "https://www.nporadio1.nl/apple-touch-icon.png"]
+"NPO Radio 2" = ["https://icecast.omroep.nl/radio2-bb-mp3", "https://www.nporadio2.nl/apple-touch-icon.png"]
+"NPO 3FM" = ["https://icecast.omroep.nl/3fm-bb-mp3", "https://www.npo3fm.nl/apple-touch-icon.png"]
+"NPO Klassiek" = ["https://icecast.omroep.nl/radio4-bb-mp3", "https://www.npoklassiek.nl/apple-touch-icon.png"]
+"NPO Radio 5" = ["https://icecast.omroep.nl/radio5-bb-mp3", "https://www.nporadio5.nl/apple-touch-icon.png"]
+"FunX" = ["https://icecast.omroep.nl/funx-bb-mp3", "https://www.funx.nl/apple-touch-icon.png"]
+"Radio 538" = "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO538.mp3"
+"Qmusic" = ["https://stream.qmusic.nl/qmusic/mp3", "https://i.imgur.com/fMTuqDu.png"]
+"Sky Radio" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3", "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/Sky_Radio_logo_2019.svg/330px-Sky_Radio_logo_2019.svg.png"]
+"Radio 10" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3", "https://i.imgur.com/2oGtj7r.png"]
+"Radio Veronica" = "https://playerservices.streamtheworld.com/api/livestream-redirect/VERONICA.mp3"
+"100% NL" = "https://stream.100p.nl/100pctnl.mp3"
+"SLAM!" = ["https://stream.slam.nl/slam_mp3", "https://2ptqdc73ga5k.b-cdn.net/w_320,h_320,q_85/44u2e6owci2l-slam-default-header-mobile.png"]
+"Joe" = ["https://stream.joe.nl/joe/mp3", "https://cdn-radio.dpgmedia.net/6/7c/6a/1e/47/JOE-7-WEBSITE-220x220.png"]
+"KINK" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/KINK.mp3", "https://kink.nl/static/apple-touch-icon.png"]
+"Sublime" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/SUBLIME.mp3", "https://6nl7xj2ntppk.b-cdn.net/73cf20f2-a361-480b-bc2f-bec43b6a2bd5"]
+"BNR Nieuwsradio" = "https://stream.bnr.nl/bnr_mp3_128_20"
+"Arrow Classic Rock" = "https://stream.player.arrow.nl/arrowcr"
+"Radio Noordzee" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/TLPSTR17.mp3", "https://images.ctfassets.net/r4m7wjlnqcgy/7ktmD78BCYe4cmfIKFOYmc/12b14c776e136ce1431cf4d42c06a084/Transparant_Noordzee-logo.png"]
+"Classic NL" = ["https://stream.classic.nl/classicnl.mp3", "https://www.classic.nl/images/icons/android-icon-192x192.png"]
+"Sky Radio 80's" = "https://playerservices.streamtheworld.com/api/livestream-redirect/SRGSTR04.mp3"
+"538 Non Stop" = "https://playerservices.streamtheworld.com/api/livestream-redirect/TLPSTR09.mp3"
+"Radio Decibel" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/RADIODECIBEL.mp3", "https://decibel.nl/images/decibel-mainchannel.webp"]
+"Grand Prix Radio" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/GRAND_PRIX_RADIO.mp3", "https://grandprixradio.nl/themes/flixi/favicons/apple-touch-icon.png"]
+"Jolene" = ["https://playerservices.streamtheworld.com/api/livestream-redirect/SERVICE07.mp3", "https://jolene.nl/apple-touch-icon.png"]
+"Candlelight" = "https://candlelight.nl/candlelight.mp3"
+"RadioNL" = ["https://stream.radionl.fm/radionl", "https://i.imgur.com/TVaMJYB.png"]
+"Radio M Utrecht" = ["https://d18rwjdhpr8dcw.cloudfront.net/icecast/rtvutrecht/radiomutrecht-bb-mp3", "https://s.regiogroei.cloud/img/favicons/utrecht/apple-touch-icon.png"]
+
+[tv.channels]            # the same, for free live streams of broadcasters (HLS: the address ends in .m3u8)
+"RTV Utrecht" = ["https://d18rwjdhpr8dcw.cloudfront.net/live/rtvutrecht/rtvutrecht/index.m3u8", "https://i.imgur.com/nrvs30l.png"]
+"NH" = ["https://takeoff.jetstre.am/?account=nhnieuws&file=live&output=playlist.m3u8&protocol=https&service=wowza&type=live", "https://i.imgur.com/SPkK4md.png"]
+"AT5" = ["https://takeoff.jetstre.am/?account=atvijf&file=live&output=playlist.m3u8&protocol=https&service=wowza&type=live", "https://i.imgur.com/iAiSlEL.png"]
+"Omroep West" = ["https://d1axml5ozykh3g.cloudfront.net/live/omroepwest/tv/index.m3u8", "https://i.imgur.com/5IDb9fk.png"]
+"RTV Rijnmond" = ["https://dcur8bjarl5c2.cloudfront.net/live/rijnmond/tv/index.m3u8", "https://i.imgur.com/fJTs9xH.png"]
+"Omroep Zeeland" = ["https://d3isaxd2t6q8zm.cloudfront.net/live/omroepzeeland/tv/index.m3u8", "https://i.imgur.com/3c3QUSn.png"]
+"Omroep Brabant" = ["https://d3slqp9xhts6qb.cloudfront.net/live/omroepbrabant/tv/index.m3u8", "https://i.imgur.com/KLYsKKC.png"]
+"Omroep Gelderland" = ["https://d2od87akyl46nm.cloudfront.net/live/omroepgelderland/tvgelderland-hls/index.m3u8", "https://i.imgur.com/G08hKit.png"]
+"RTV Drenthe" = ["https://cdn.rtvdrenthe.nl/live/rtvdrenthe/tv/index.m3u8", "https://i.imgur.com/UBQCjnG.png"]
+"RTV Oost" = ["https://d34cg2bnc08ruf.cloudfront.net/live/rtvoost/tv/index.m3u8", "https://i.imgur.com/nTR6q9H.png"]
+"RTV Noord" = ["https://media.rtvnoord.nl/live/rtvnoord/tv/index.m3u8", "https://i.imgur.com/l92Cb6H.png"]
+"Omrop Fryslân" = ["https://s-d15f8b0b.b.cdn.bluebillywig.com/live/omropfryslan/f8f68bd5/index.m3u8", "https://i.imgur.com/khacDTU.png"]
+"Omroep Flevoland" = ["https://d5ms27yy6exnf.cloudfront.net/live/omroepflevoland/tv/index.m3u8", "https://i.imgur.com/rF4MTYD.png"]
+"L1" = ["https://d34pj260kw1xmk.cloudfront.net/live/l1/tv/index.m3u8", "https://i.imgur.com/SDD5KS5.png"]
+"tagesschau24" = "https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8"
+"DW" = ["https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8", "https://i.imgur.com/8MRNFb9.png"]
+"France 24" = ["https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8", "https://dtil.tmsimg.com/assets/s159111_ld_h15_aa.png?lock=720x540"]
+"Al Jazeera" = ["https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8", "https://i.imgur.com/7bRVpnu.png"]
+"NHK World" = ["https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8", "https://www3.nhk.or.jp/nhkworld/common/site_images/nw_webapp_1024x1024.png"]
 
 [news]                   # headlines on the news screen
 minutes = 15             # renew this often, only while the news is on the screen

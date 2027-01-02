@@ -63,6 +63,19 @@
   <p class="wait"></p>
 </div>
 
+<div id="radio" class="view" hidden>
+  <div class="head"><h2>Radio</h2><span></span><button data-open="controls">Menu</button></div>
+  <div class="scroll"><div class="stations"></div></div>
+  <p class="wait"></p>
+</div>
+
+<div id="tv" class="view" hidden>
+  <div class="head"><h2>TV</h2><span></span><button data-open="controls">Menu</button></div>
+  <div class="scroll"><div class="stations"></div></div>
+  <p class="wait"></p>
+  <div id="watch" hidden><video></video><p></p></div>
+</div>
+
 <div id="space" class="view wide" hidden>
   <img alt="">
   <p class="wait"></p>
@@ -141,7 +154,7 @@
 </div>
 
 <div id="status" class="view" hidden>
-  <h2 data-t="status"></h2>
+  <div class="head"><h2 data-t="status"></h2><span></span><button id="status-done" data-t="done"></button></div>
   <dl id="facts"></dl>
 </div>
 
@@ -149,11 +162,14 @@
 <button id="notice" data-icon="camera" hidden></button>
 
 <div id="controls" class="panel" hidden>
-  <div class="row">
+  <div class="row" id="sound" hidden>
+    <button id="sound-off" data-icon="stop"><span id="sound-name"></span></button>
+    <button data-step="volume" data-by="-10">−</button><span id="n-volume"></span><button data-step="volume" data-by="10">+</button>
+  </div>
+  <div class="row" id="photo-choices">
     <button data-open="pictures" data-icon="image-multiple" data-t="pictures"></button>
     <button id="choose-folder" data-icon="folder-open" data-t="folder"></button>
-    <button id="view" data-icon="image" data-t="showPhotos"></button>
-    <button data-pick="seconds" data-icon="timer-outline"><span data-t="every"></span> <span id="seconds"></span></button>
+    <button id="delay" data-pick="seconds" data-icon="timer-outline"><span data-t="every"></span> <span id="seconds"></span></button>
   </div>
   <div class="row" id="photo-buttons">
     <button id="previous" data-icon="chevron-left" data-t="previous"></button>

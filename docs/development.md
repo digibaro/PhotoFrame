@@ -23,6 +23,7 @@ To change something, start with [How do I change…](changing.md).
 | `sky.py`, `stars.json` | The stars, planets and moon |
 | `earth.py` | Film from the weather satellite |
 | `planes.py`, `ships.py`, `maps.py` | Planes nearby and their routes; ships in a few areas; the dark maps for both |
+| `stations.py` | The stations for radio and TV, and their logos |
 | `games.py` | Photos and questions for the games |
 | `telegram.py`, `telegram_texts.py`, `remote.py` | Photos sent by family, what the bot says, and wishes from a phone |
 | `geo.py` | Place names from a list on the Pi, made by `tools/get_places.py` |
@@ -47,6 +48,7 @@ To change something, start with [How do I change…](changing.md).
 | `panels.js`, `settings.js`, `groups.js`, `folders.js`, `family.js`, `power.js` | The menu and its panels |
 | `photos.js`, `zoom.js` | The slideshow and zooming in |
 | `clock.js`, `news.js`, `gallery.js`, `stars.js`, `earth.js`, `planes.js`, `ships.js`, `games.js`, `status.js` | The other screens |
+| `player.js` | Radio and TV: the tiles, playing, and connecting again |
 | `map.js` | What the planes and ships share |
 | `phone.js` | Wishes from a phone, for which the page waits |
 
@@ -54,7 +56,7 @@ To change something, start with [How do I change…](changing.md).
 
 All in `data/`, not in git: `state.json` (choices), `bookmarks.json` (place in each folder), `dates.db`, `stored.db`
 (offline photos), `places.db`, `art.json` (works and quotes of two weeks), `iss.json` (orbit), `maps/` (maps for the
-planes and ships), `family/` (people and photos from Telegram), `lists/` (Wikimedia lists) and `chromium/` (browser
+planes and ships), `family/` (people and photos from Telegram), `logos/` (of radio and TV stations), `lists/` (Wikimedia lists) and `chromium/` (browser
 profile).
 
 ## Rules it keeps
@@ -64,6 +66,8 @@ profile).
 - Shares are only read. Only shares named in `config.toml` can be opened.
 - An update is tried in a folder of its own first, and never overwrites changed files.
 - With the phone only people allowed on the screen can steer; closing and shutting down are not possible.
+- Only sound and picture of radio and TV stations come from elsewhere straight to the page; everything else goes through
+  PhotoFrame.
 - Texts from photos, feeds and the internet are shown as plain text and shortened.
 - All share folders use one connection; at most two photos are read at the same time.
 - The browser has six connections to the server, so slow pictures are loaded two at a time to keep touches quick.
@@ -89,5 +93,5 @@ Give it another `port` in `test.toml` and open that address in a browser on the 
 
 ## Version
 
-`VERSION` in `frame/__init__.py`: year.month.number, for example 2026.12.24. Raise the number with every change that is
+`VERSION` in `frame/__init__.py`: year.month.number, for example 2027.01.03. Raise the number with every change that is
 delivered, and start at 01 in a new month.

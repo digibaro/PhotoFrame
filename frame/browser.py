@@ -31,6 +31,7 @@ def start_chromium(port, profile):
         ["chromium", "--kiosk", "--ozone-platform=wayland", "--no-first-run",
          "--noerrdialogs", "--disable-pinch", "--overscroll-history-navigation=0",
          "--password-store=basic", "--disk-cache-size=1000000", "--disable-sync",
+         "--disable-accelerated-video-decode",  # with the video chip of the Pi some TV channels freeze or stay black
          "--disable-features=Translate",  # otherwise it offers to translate the page
          f"--user-data-dir={profile}", f"http://127.0.0.1:{port}/"],
         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

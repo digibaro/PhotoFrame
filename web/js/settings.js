@@ -120,7 +120,7 @@ export async function step(what, by) { // the buttons - and +
   if (what.startsWith("night_")) {
     value = (state[what] + by + 1440) % 1440; // the clock goes round
   } else {
-    const [low, high] = { brightness: [10, 100], evening: [10, state.brightness], dim_level: [2, 50] }[what];
+    const [low, high] = { volume: [0, 100], brightness: [10, 100], evening: [10, state.brightness], dim_level: [2, 50] }[what];
     const now = what === "evening" ? eveningLevel(state) : state[what];
     value = Math.min(high, Math.max(low, now + by));
   }

@@ -6,6 +6,7 @@ import { drawGallery, openGallery } from "./gallery.js";
 import { drawGames } from "./games.js";
 import { closeNews, drawNews, openNews } from "./news.js";
 import { open } from "./panels.js";
+import { closeTv, isWatching, openStations } from "./player.js";
 import { go, photo, planNext, stopMotion } from "./photos.js";
 import { closePlanes, drawPlanes, openPlanes } from "./planes.js";
 import { drawShips, openShips } from "./ships.js";
@@ -18,6 +19,8 @@ import { openStatus } from "./status.js";
 const SCREENS = {
   photos: {},
   clock: { open: openClock, draw: drawClock },
+  radio: { open: () => openStations("radio") },
+  tv: { open: () => openStations("tv"), close: closeTv },
   space: { open: () => openGallery("space"), draw: () => drawGallery("space") },
   sky: { open: openSky, draw: drawSky },
   earth: { open: openEarth, close: closeEarth, draw: drawEarth },
@@ -27,7 +30,7 @@ const SCREENS = {
   art: { open: () => openGallery("art"), draw: () => drawGallery("art") },
   games: { open: drawGames, draw: drawGames },
   news: { open: openNews, close: closeNews, draw: drawNews },
-  status: { open: openStatus },
+  status: { open: openStatus }, // not between the others: with a button in the settings
 };
 
 export function redrawScreens() {
@@ -91,7 +94,7 @@ export function setViews(views) { // the screens and their order, from config.to
   $("#dots").replaceChildren(...views.map(() => document.createElement("i")));
 }
 
-function drawDots() {
-  $("#dots").hidden = app.view === "photos";
+export function drawDots() {
+  $("#dots").hidden = app.view === "photos" || isWatching() || !app.views.includes(app.view);
   [...$("#dots").children].forEach((dot, i) => dot.classList.toggle("on", app.views[i] === app.view));
 }

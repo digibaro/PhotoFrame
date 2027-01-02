@@ -32,7 +32,7 @@ space, the stars, the earth from a satellite, planes nearby, ships, art, comics,
 - **Internet pictures**: landscape, nature, animals and art, with maker and licence
 - **Captions** with description, date, place and folder; place names are looked up on the Pi itself
 - **Photos from family**, optional: people you allow send them with [Telegram](docs/telegram.md), and they appear at once
-- **Swipe** between weather, photos, space, stars, earth, planes, ships, comics, art, games, news and status, in the order you choose
+- **Swipe** between TV, radio, weather, photos, space, stars, earth, planes, ships, comics, art, games and news, in the order you choose
 - **Weather** with a forecast, air quality and pollen; the temperature and the clock can also be shown over the photos
 - **Space**: recent telescope pictures, the next rocket launch, and when the ISS can be seen above your town
 - **Stars**: a map of the sky above your town tonight, with constellations, planets and the moon, calculated on the Pi
@@ -77,6 +77,7 @@ tools/add_icon.sh                       # optional: icon on the desktop and in t
 
 - Pictures: [Wikimedia Commons](https://commons.wikimedia.org), licence shown with each picture
 - Weather: [Open-Meteo.com](https://open-meteo.com), CC BY 4.0; air quality and pollen: CAMS ENSEMBLE data provider, through Open-Meteo
+- Radio and TV: the free live streams of the broadcasters, straight from them; logos belong to them and are not in this project
 - Planes: [adsb.fi](https://adsb.fi), for personal use; routes: [adsbdb.com](https://www.adsbdb.com), route data by David Taylor and Jim Mason;
   map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - Ships: [Open Waters AIS](https://openwaters.io/ais/), free for non-commercial use, with data of [AISHub](https://www.aishub.net) contributors;

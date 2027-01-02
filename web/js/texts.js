@@ -1,8 +1,10 @@
 // All texts on the screen. English names coming from PhotoFrame itself are looked up here too.
 export const texts = {
   nl: {
+    stationsNone: "Geen zenders ingesteld. Voeg ze toe in config.toml.", connecting: "verbinden…",
+    stationFailed: "nu niet beschikbaar", tapToStop: "tik nog eens om te stoppen", stopSound: "Stop",
     locale: "nl-NL", languageName: "Nederlands",
-    pictures: "Fotogroepen", folder: "Map kiezen", showPhotos: "Foto's tonen", overlay: "Klok", overWeather: "Weer", caption: "Bijschrift",
+    pictures: "Fotogroepen", folder: "Map kiezen", overlay: "Klok", overWeather: "Weer", caption: "Bijschrift",
     air: "Lucht", airs: ["goed", "redelijk", "matig", "slecht", "zeer slecht", "extreem slecht"], pollen: "Pollen",
     pollens: ["geen", "laag", "matig", "hoog", "zeer hoog"], pollenKinds: { alder: "els", birch: "berk", grass: "gras", mugwort: "bijvoet", ragweed: "ambrosia" },
     shipsNone: "Hier varen nu geen schepen", shipsFailed: "Schepen nu niet beschikbaar", seaTitle: "Schepen bekijken bij", heading: "naar", metres: (n) => `${n} m lang`, around: (p) => `Rond ${p}`,
@@ -88,8 +90,10 @@ export const texts = {
       drizzle: "Motregen", rain: "Regen", showers: "Buien", snow: "Sneeuw", thunder: "Onweer", unknown: "" },
   },
   en: {
+    stationsNone: "No stations set up. Add them in config.toml.", connecting: "connecting…",
+    stationFailed: "not available now", tapToStop: "tap again to stop", stopSound: "Stop",
     locale: "en-GB", languageName: "English",
-    pictures: "Picture groups", folder: "Choose folder", showPhotos: "Show photos", overlay: "Clock", overWeather: "Weather", caption: "Caption",
+    pictures: "Picture groups", folder: "Choose folder", overlay: "Clock", overWeather: "Weather", caption: "Caption",
     air: "Air", airs: ["good", "fair", "moderate", "poor", "very poor", "extremely poor"], pollen: "Pollen",
     pollens: ["none", "low", "moderate", "high", "very high"], pollenKinds: { alder: "alder", birch: "birch", grass: "grass", mugwort: "mugwort", ragweed: "ragweed" },
     shipsNone: "No ships sailing here now", shipsFailed: "Ships not available now", seaTitle: "Look at the ships near", heading: "to", metres: (n) => `${n} m long`, around: (p) => `Around ${p}`,

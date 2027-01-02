@@ -5,6 +5,7 @@ import { drawFamily } from "./family.js";
 import { GALLERIES } from "./gallery.js";
 import { drawGroups } from "./groups.js";
 import { open } from "./panels.js";
+import { drawPlayer, drawSound, isWatching } from "./player.js";
 import { caption, drawDelete, photo, planNext, refit, stopPhotos } from "./photos.js";
 import { changeView, redrawScreens, setViews } from "./screens.js";
 import { drawList, drawSettings } from "./settings.js";
@@ -36,6 +37,7 @@ export function setLanguage(wanted) {
   for (const e of all("[data-t]")) e.textContent = t[e.dataset.t]; // fixed texts, named in index.html
   $("#caption").textContent = caption(photo.info);
   redrawScreens();
+  drawPlayer();
 }
 
 function drawMenu(state) { // the menu, and what is shown over the photos
@@ -44,14 +46,16 @@ function drawMenu(state) { // the menu, and what is shown over the photos
   $("#pause").textContent = app.paused ? t.play : t.pause;
   $("#pause").dataset.icon = app.paused ? "play" : "pause";
   $("#pause").classList.toggle("on", app.paused);
-  $("#photo-buttons").hidden = !onPhotos && !GALLERIES.includes(app.view);
+  $("#photo-buttons").hidden = !onPhotos && !GALLERIES.includes(app.view) && !isWatching();
   $("#zoom-in").hidden = !onPhotos && app.view !== "comics";
-  $("#view").hidden = onPhotos;
+  $("#photo-choices").hidden = !onPhotos && app.view !== "games"; // the games take their photos from the groups
+  $("#choose-folder").hidden = $("#delay").hidden = !onPhotos;
   for (const id of ["#over", "#over-sky", "#captions"]) $(id).hidden = !onPhotos;
   drawSwitch("#over", clock);
   drawSwitch("#over-sky", state.overlay_weather === "on");
   drawSwitch("#captions", state.captions);
   drawDelete();
+  drawSound();
 
   $("#overlay").hidden = !onPhotos;
   $("#over-time").hidden = $("#over-date").hidden = !clock;

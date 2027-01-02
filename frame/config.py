@@ -21,7 +21,8 @@ def load_config(path=None):
     cfg["data"] = str(BASE / "data")
     cfg["change_seconds"] = {screen: seconds(minutes) for screen, minutes in cfg["change_minutes"].items()}
     cfg["seconds_per_picture"] = max(5, int(cfg["seconds_per_picture"]))
-    screens = [s for s in dict.fromkeys(cfg["screens"]) if s in OPTIONS["view"]]  # each once, and only those that exist
+    # Each once, and only those that exist. The status is opened from the settings
+    screens = [s for s in dict.fromkeys(cfg["screens"]) if s in OPTIONS["view"] and s != "status"]
     cfg["screens"] = screens if "photos" in screens else ["photos", *screens]
     return cfg
 

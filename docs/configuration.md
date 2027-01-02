@@ -24,7 +24,7 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 | `seconds_per_picture` | Time per photo until you choose another on the screen; at least 5 |
 | `captions` | Captions on or off until you choose on the screen |
 | `width`, `height` | Size of the screen in pixels |
-| `screens` | The screens from left to right; leave out what you do not want. `photos` is always there |
+| `screens` | The screens from left to right; leave out what you do not want. `photos` is always there; the status is in the settings |
 | `port` | Port of the web server, reachable only from the Pi |
 | `[samba]` `port` | Port of the file server, normally 445 |
 | `[samba]` `rescan_minutes` | How often folders are checked for new photos |
@@ -32,10 +32,25 @@ A section such as `[internet.groups]` or `[news.feeds]` replaces the whole one f
 ### Order of the screens
 
 ```toml
-screens = ["clock", "photos", "space", "sky", "earth", "planes", "ships", "comics", "art", "games", "news", "status"]
+screens = ["tv", "radio", "clock", "photos", "space", "sky", "earth", "planes", "ships", "comics", "art", "games", "news"]
 ```
 
 From left to right. Move the names to change the order, or leave one out. This line must be above the first `[...]`.
+
+### Radio and TV
+
+```toml
+[radio.stations]
+"NPO Radio 2" = ["https://icecast.omroep.nl/radio2-bb-mp3", "https://www.nporadio2.nl/apple-touch-icon.png"]
+"My station" = "https://example.org/stream.mp3"
+
+[tv.channels]
+"RTV Utrecht" = "https://d18rwjdhpr8dcw.cloudfront.net/live/rtvutrecht/rtvutrecht/index.m3u8"
+```
+
+The name, the address of the stream and, if you like, that of a logo (PNG or JPEG). For radio MP3 or AAC, for TV a free HLS
+stream (`.m3u8`). Your own list replaces the whole standard list of `config.example.toml`, so copy from there what you want
+to keep. The streams are the broadcasters' own; when one changes its address, only this line has to be changed.
 
 ### When the next one comes
 

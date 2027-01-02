@@ -28,6 +28,7 @@ from .ships import TOWN, Ships
 from .sky import Sky
 from .slideshow import Pool
 from .sources import Internet, Samba
+from .stations import Stations
 from .telegram import Family
 from .update import Update, home_page
 from .weather import DEFAULT, Weather, places
@@ -108,6 +109,7 @@ def main():
     ships = Ships(weather.spots, cfg.get("ships", {}).get("areas", {}), maps, who_asks)
     restore_places(cfg, choices, weather, ships)
     galleries, earth = Galleries(cfg, lambda: choices.place, weather.spots), Earth()
+    stations = Stations(cfg, data / "logos")
     screen = Screen(choices, args.backlight, lambda: weather.spots.get(choices.place))
     remote = Remote()
     if family:
@@ -116,11 +118,13 @@ def main():
     update.restart = lambda: (start_again.set(), stop.set())
 
     # The web server: only for this Pi
-    server = ThreadingHTTPServer(("127.0.0.1", cfg["port"]), make_handler(Parts(
+    parts = Parts(
         cfg=cfg, pool=pool, choices=choices, folders=folders, weather=weather, news=News(cfg.get("news", {})),
         galleries=galleries, earth=earth, sky=Sky(weather.spots), planes=Planes(weather.spots, maps), ships=ships,
-        games=Games(pool, cfg), family=family, remote=remote, update=update, screen=screen, on_exit=stop.set,
-        started=time.monotonic())))
+        stations=stations, games=Games(pool, cfg), family=family, remote=remote, update=update, screen=screen,
+        on_exit=stop.set,
+        started=time.monotonic())
+    server = ThreadingHTTPServer(("127.0.0.1", cfg["port"]), make_handler(parts))
     server.daemon_threads = True
 
     # What goes on at the same time
@@ -130,6 +134,8 @@ def main():
     run_beside(galleries.prepare, [name for name in galleries.names if name in cfg["screens"]], stop)
     if "earth" in cfg["screens"]:
         run_beside(earth.run, stop)
+    if {"radio", "tv"} & set(cfg["screens"]):
+        run_beside(stations.run, stop)
     if family:
         run_beside(family.poll, stop)
     for sig in (signal.SIGTERM, signal.SIGINT):

@@ -12,6 +12,7 @@ import { closeStory, showStory } from "./news.js";
 import { open } from "./panels.js";
 import { go, planNext, tapDelete } from "./photos.js";
 import { pickPlane } from "./planes.js";
+import { isWatching, stopSound, tapStation, zap } from "./player.js";
 import { drawUpdate, tapPower, tapUpdate } from "./power.js";
 import { setView } from "./screens.js";
 import { choose, closeList, openList, restartOrder, step } from "./settings.js";
@@ -35,8 +36,10 @@ function pause() {
   planNext();
 }
 
-const next = () => (GALLERIES.includes(app.view) ? turn(1) : go("next"));
-const previous = () => (GALLERIES.includes(app.view) ? turn(-1) : go("previous"));
+function goOn(by) { // the next (1) or previous (-1) one of what is on the screen
+  if (isWatching()) return zap(by);
+  return GALLERIES.includes(app.view) ? turn(by) : go(by > 0 ? "next" : "previous");
+}
 
 function zoomIn() {
   if (app.view !== "comics") return startZoom();
@@ -44,18 +47,30 @@ function zoomIn() {
   open("");
 }
 
+let beforeStatus = "photos"; // the screen to go back to
+
+function showStatus() {
+  if (app.view !== "status") beforeStatus = app.view;
+  return setView("status");
+}
+
+async function leaveStatus() {
+  await setView(beforeStatus);
+  await openPanel("settings");
+}
+
 const byId = {
   // the menu
   "choose-folder": openExplorer,
-  "view": () => setView("photos"),
-  "previous": previous,
+  "previous": () => goOn(-1),
   "pause": pause,
   "zoom-in": zoomIn,
   "delete": tapDelete,
-  "next": next,
+  "next": () => goOn(1),
   "over": () => onOff("overlay"),
   "over-sky": () => onOff("overlay_weather"),
   "captions": () => change("captions", app.state.captions ? "off" : "on"),
+  "sound-off": stopSound,
   // the panels
   "remove": tapRemove,
   "remove-all": tapRemoveAll,
@@ -66,7 +81,7 @@ const byId = {
   "show-folder": showFolders,
   "restart-order": restartOrder,
   "pick-done": closeList,
-  "to-status": () => setView("status"),
+  "to-status": showStatus,
   "language": () => change("language", app.state.language === "nl" ? "en" : "nl"),
   "clear": clearPhotos,
   "places-done": () => open(""),
@@ -74,6 +89,7 @@ const byId = {
   "update": tapUpdate,
   // the screens
   "notice": tapNotice,
+  "status-done": leaveStatus,
   "story-done": closeStory,
   "earth-area": changeEarthArea,
   "peek": peek,
@@ -101,6 +117,7 @@ const byData = { // these get the value of the attribute, and the button
   news: (i) => showStory(Number(i)),
   plane: pickPlane,
   ship: pickShip,
+  station: (i) => tapStation(Number(i)),
   game: startGame,
   level: chooseLevel,
   answer: (i) => answer(Number(i)),

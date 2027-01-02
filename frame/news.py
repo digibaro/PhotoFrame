@@ -37,13 +37,18 @@ class Redirects(urllib.request.HTTPRedirectHandler):
 
 
 def download(url, most, headers={}):
+    return download_from(url, most, headers)[0]
+
+
+def download_from(url, most, headers={}):
+    """(what is there, the address it came from in the end)"""
     public(url)
     req = urllib.request.Request(url, headers={"User-Agent": "PhotoFrame/0.1", **headers})
     with urllib.request.build_opener(Redirects).open(req, timeout=15) as r:
-        data = r.read(most + 1)
+        data, address = r.read(most + 1), r.geturl()
     if len(data) > most:
         raise ValueError("too large")
-    return data
+    return data, address
 
 
 def seconds(text):

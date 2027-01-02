@@ -27,6 +27,18 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #fff;
 .story h2 { font-size: 26px; line-height: 1.25; margin: 0 0 10px; }
 .story p { font-size: 15px; color: #c3ccd6; }
 #story-text { flex: 1; overflow: hidden; font-size: 21px; line-height: 1.4; }
+.stations { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding-right: 6px; }
+.stations button { min-height: 116px; padding: 0; border-color: #2a333e; background: #18202a; font-size: 15px; }
+.stations button.on { border-color: #fff; background: #1f5fa8; }
+.stations img { display: block; width: 100%; height: 82px; object-fit: cover; }
+.stations b { display: block; padding: 5px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.stations .plain b { font-size: 19px; white-space: normal; }
+#watch { position: absolute; inset: 0; z-index: 1; background: #000; }
+#watch video { width: 100%; height: 100%; object-fit: contain; }
+#watch p { position: absolute; left: 0; right: 0; top: 45%; text-align: center; text-shadow: 0 0 6px #000; }
+#sound { align-items: center; }
+#sound button[data-step] { flex: 0 0 110px; font-size: 34px; }
+#n-volume { flex: 0 0 64px; text-align: center; font-weight: 600; text-shadow: 0 0 6px #000; }
 #night { position: fixed; inset: 0; z-index: 9; }
 #zoom { position: fixed; inset: 0; z-index: 4; background: #000; overflow: hidden; }
 #zoomed { position: absolute; left: 50%; top: 50%; will-change: transform; }
@@ -76,7 +88,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #fff;
 .tall .words { top: 0; right: 56%; display: flex; flex-direction: column; justify-content: center; padding: 16px 10px 26px 24px; background: none; }
 .tall #quote.long { font-size: 19px; }
 #facts { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-content: start; }
-#facts div { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 50px;
+#facts div { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 46px;
   border-bottom: 1px solid #333; font-size: 17px; }
 #facts dt { flex: none; color: #c3ccd6; }
 #facts dd { margin: 0; font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -105,6 +117,7 @@ html, body { height: 100%; overflow: hidden; background: #000; color: #fff;
 #over-date { font-size: 24px; font-weight: 600; }
 #over-date::first-letter { text-transform: uppercase; }
 
+#photo-choices[hidden] + #photo-buttons[hidden] + #toggles { margin-top: auto; } /* the only row: at the bottom */
 .panel { position: fixed; inset: 0; display: flex; flex-direction: column;
   justify-content: space-between; gap: 12px; padding: 16px 16px 40px; background: rgb(0 0 0 / .35); }
 .solid { background: #0d0f12; padding: 12px 16px; }

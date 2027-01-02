@@ -4,7 +4,7 @@ changes without the header that only our own page sends. tests/test_frame.py che
 Every address has a small function below. It gets `frame` (see Parts) and what comes after the question mark in the
 address, and gives back:
 - a dictionary: sent as JSON;
-- bytes: sent as a JPEG picture;
+- bytes: sent as a picture (JPEG or PNG) or the list of a TV stream;
 - None: "not found" for a question; for a change, the new state is sent.
 It raises BadRequest when what was asked makes no sense.
 """
@@ -25,6 +25,9 @@ from .ships import TOWN
 from .sources import ORDERS, Samba
 from .status import status
 
+# What the page may load: everything from PhotoFrame itself, only the sound and picture of stations from elsewhere
+POLICY = "default-src 'self'; media-src 'self' http: https: blob:"
+STARTS = {b"\x89PNG": "image/png", b"#EXTM3U": "application/vnd.apple.mpegurl"}  # bytes that are no JPEG
 KINDS = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
 
 
@@ -42,6 +45,7 @@ class Parts:
     sky: Any
     planes: Any
     ships: Any
+    stations: Any
     games: Any
     family: Any     # telegram.Family, or None without a token
     remote: Any
@@ -253,6 +257,22 @@ def get_ships(frame, query):
 @question("/ship-map")
 def get_ship_map(frame, query):
     return frame.ships.map(frame.choices.sea, frame.choices.place)
+
+
+@question("/api/stations")
+def get_stations(frame, query):
+    kind = query.text("kind")
+    return frame.stations.get(kind) if kind in frame.stations.lists else None
+
+
+@question("/tv.m3u8")
+def get_tv(frame, query):
+    return frame.stations.stream("tv", query.text("name"))
+
+
+@question("/station-logo")
+def get_station_logo(frame, query):
+    return frame.stations.picture(query.text("id"))
 
 
 @question("/api/quiz", own_page_only=True)
@@ -472,9 +492,12 @@ def make_handler(frame):
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Security-Policy", "default-src 'self'")
-            self.end_headers()
-            self.wfile.write(body)
+            self.send_header("Content-Security-Policy", POLICY)
+            try:
+                self.end_headers()
+                self.wfile.write(body)
+            except ConnectionError:  # the page does not want it any more
+                pass
 
         def refuse(self, code, why):
             self.reply({"error": why}, code=code)
@@ -505,7 +528,10 @@ def make_handler(frame):
                 return self.refuse(400, "bad request")
             if not answer and answer != {}:
                 return self.refuse(404, "not found")
-            self.reply(answer, "image/jpeg" if isinstance(answer, bytes) else "application/json")
+            kind = "application/json"
+            if isinstance(answer, bytes):
+                kind = next((kind for start, kind in STARTS.items() if answer.startswith(start)), "image/jpeg")
+            self.reply(answer, kind)
 
         def send_file(self, path):
             body = path.read_bytes()

@@ -38,6 +38,8 @@ KEYS = {
         "next": "Volgende ⏩",
         "clock": "Weer",
         "photos": "Foto's",
+        "radio": "Radio",
+        "tv": "Tv",
         "space": "Ruimte",
         "sky": "Sterren",
         "earth": "Aarde",
@@ -47,7 +49,6 @@ KEYS = {
         "art": "Kunst",
         "games": "Spelletjes",
         "news": "Nieuws",
-        "status": "Status",
     },
     "en": {
         "previous": "◀ Back",
@@ -56,6 +57,8 @@ KEYS = {
         "next": "Next ⏩",
         "clock": "Weather",
         "photos": "Photos",
+        "radio": "Radio",
+        "tv": "TV",
         "space": "Space",
         "sky": "Stars",
         "earth": "Earth",
@@ -65,6 +68,5 @@ KEYS = {
         "art": "Art",
         "games": "Games",
         "news": "News",
-        "status": "Status",
     },
 }
